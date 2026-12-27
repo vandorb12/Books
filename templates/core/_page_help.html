@@ -1,0 +1,71 @@
+<details id="week-guide">
+  <summary>Help with {{ guide.title|lower }}</summary>
+  <div id="week-lesson">
+    <p class="guide-path">Books &nbsp; / &nbsp; {{ guide.anchor|capfirst }}</p>
+    <h2 id="guide-title">{{ guide.title }}</h2>
+    <div class="guide-next">
+      {% if route == 'invoice_detail' %}
+        {% if invoice.status == 'finalized' %}
+          Send the saved PDF outside Books first. Then record the submission with its reference.
+        {% elif invoice.status == 'submitted' %}
+          Submission is recorded. Check the outstanding balance before following up.
+          {% if has_payments %}Money is already linked. Review it under Corrections before changing billed work.{% endif %}
+        {% elif invoice.status == 'draft' %}
+          Check for a paused replacement before starting another draft.
+        {% else %}
+          Check the status and correction history before using this document.
+        {% endif %}
+      {% elif draft and route == 'invoice_draft_detail' %}
+        {% if draft.replacement_for_id %}This is a replacement. Compare it with the original before issuing it.{% endif %}
+        {% if stale %}
+          A price has changed. Update this draft to the current rates before issuing it;
+          the saved amounts stay visible until you do.
+        {% elif step == 'work' %}
+          Choose free weeks. If a price changed midweek, split the confirmed hours exactly between rates.
+        {% elif step == 'expenses' %}
+          Compare the selected expenses with receipts. Mileage supports the invoice without adding a charge.
+        {% elif step == 'payment' %}
+          Review the due date and save the terms before checking the PDF.
+        {% else %}
+          Check the client before selecting weeks and purchases.
+        {% endif %}
+      {% elif route == 'payment_detail' %}
+        {% if payment.status == 'received' %}
+          Receipt confirmed. Check what remains available before applying any more.
+        {% elif payment.status == 'pending' %}
+          Wait for the deposit. Confirm the actual date and account before applying funds.
+        {% else %}
+          This receipt was reversed. Its earlier applications remain in the history.
+        {% endif %}
+      {% elif route == 'month_review_page' %}
+        {% if view.review.status == 'needs_recheck' %}
+          Facts changed since review. Compare the earlier decision with current exceptions.
+        {% elif view.review.status == 'reviewed_current' %}
+          The recorded decision still covers the current facts.
+        {% endif %}
+        {% if not view.ready %}Resolve the listed blockers before recording a review.
+        {% elif view.review.status != 'reviewed_current' %}Read the follow-ups and explain your decision before confirming.{% endif %}
+      {% elif route == 'expense_capture_detail' or route == 'expense_review' %}
+        {% if capture.review_status != 'needs_review' %}
+          Check the recorded decision before correcting this expense. A new capture could duplicate it.
+        {% elif gate %}Resolve the restriction shown on the review before posting.
+        {% elif preview_digest %}Compare each line with your evidence. Only confirm the exact split you intend.
+        {% else %}Still awaiting review. Check the source, purpose and full amount before posting.{% endif %}
+      {% elif preview.file_errors %}
+        Fix the source errors before proceeding. Keep the original file.
+      {% elif preview or preview_digest %}
+        You are looking at a preview. Compare the details with your evidence. If anything changes, run the preview again.
+      {% else %}
+        {{ guide.advice }}
+      {% endif %}
+    </div>
+    {% if route == 'invoice_detail' or route == 'invoice_draft_detail' or route == 'payment_detail' or route == 'month_review_page' or route == 'expense_capture_detail' or route == 'expense_review' or preview or preview_digest %}
+      <p>{{ guide.advice }}</p>
+    {% endif %}
+    <p class="guide-links"><a href="{% url 'help_center' %}#{{ guide.anchor }}" target="_blank" rel="noopener">Read this section ↗</a> · <a href="{% url 'help_center' %}" target="_blank" rel="noopener">Search both manuals ↗</a></p>
+    <p class="help">Links open in a new tab. Close help to continue where you left off.</p>
+  </div>
+</details>
+<dialog id="week-panel" aria-labelledby="guide-title">
+  <div class="panel-bar"><button class="btn secondary" type="button" autofocus>Close</button></div>
+</dialog>

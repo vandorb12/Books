@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% load money tz %}
+{% block title %}Reimbursements{% endblock %}
+{% block content %}
+<h1>Reimbursements — purchases and mileage</h1>
+<p class="muted">Client-reimbursable purchases and mileage trips in this window, each with its derived recovery
+state. Recovery is read-only derivation over active allocations, the issued PDF snapshot and reviewed receipt
+components — this page marks, posts or bills nothing.</p>
+
+{% include "core/_report_shell.html" %}
+
+<div class="card">
+  <p style="margin-top:0;">
+    {{ report.purchases|length }} purchase{{ report.purchases|length|pluralize }} in the window
+    (<strong>{{ report.unbilled_purchase_count }}</strong> unbilled,
+    ${{ report.unbilled_purchase_cents|cents }});
+    {{ report.trips|length }} mileage trip{{ report.trips|length|pluralize }}
+    (<strong>{{ report.unbilled_trip_count }}</strong> unbilled);
+    {{ report.missing_receipt_checklist|length }} purchase{{ report.missing_receipt_checklist|length|pluralize }}
+    still without a receipt file.
+  </p>
+  <p class="muted" style="margin-bottom:0;">Reimbursement income posts only when the receipt is received and
+  reviewed (cash basis); "billed" here means an active allocation (or a reviewed legacy reference) exists.</p>
+</div>
+
+<h2>Purchases</h2>
+{% if report.purchases %}
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Purchased</th><th>Vendor</th><th>Client</th><th>Amount</th><th>Billed on</th><th>Recovery</th><th>Receipt</th></tr></thead>
+  <tbody>
+    {% for p in report.purchases %}
+    <tr>
+      <td><a href="{% url 'purchase_detail' p.purchase_id %}">{{ p.purchase_date }}</a></td>
+      <td>{{ p.vendor|default:"—" }}</td>
+      <td>{{ p.client }}</td>
+      <td>${{ p.amount_cents|cents }}</td>
+      <td>
+        {% if p.invoices %}{% for number in p.invoices %}{{ number }}{% if not forloop.last %}, {% endif %}{% endfor %}
+        {% elif p.billed %}<span class="muted">legacy reference</span>
+        {% else %}<span class="muted">unbilled</span>{% endif %}
+      </td>
+      <td>{{ p.recovery_label|default:p.recovery_state }}<br><span class="muted">{{ p.recovery_reason }}</span></td>
+      <td>{% if p.has_receipt %}on file{% else %}<a href="{% url 'purchase_upload_receipt' p.purchase_id %}">none yet</a>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">No reimbursable purchase is dated inside this window.</p>
+{% endif %}
+
+<h2>Mileage trips</h2>
+{% if report.trips %}
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Trip date</th><th>Client</th><th>Entered miles</th><th>Billed?</th></tr></thead>
+  <tbody>
+    {% for t in report.trips %}
+    <tr>
+      <td>{{ t.trip_date }}</td>
+      <td>{{ t.client }}</td>
+      <td>{{ t.entered_miles }}</td>
+      <td>{% if t.billed %}yes{% else %}<span class="muted">unbilled</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted">Rate-dependent mileage billing stays OPEN-MILE-001; the entered miles here are the source quantity.</p>
+{% else %}
+<p class="muted">No mileage trip is dated inside this window.</p>
+{% endif %}
+
+{% if report.missing_receipt_checklist %}
+<h2>Receipt checklist (disclosed, never a close blocker by itself)</h2>
+<ul>
+  {% for r in report.missing_receipt_checklist %}
+  <li>{{ r.purchase_date }} — {% if r.vendor %}{{ r.vendor }}{% else %}purchase #{{ r.purchase_id }}{% endif %}
+    (<a href="{% url 'purchase_upload_receipt' r.purchase_id %}">attach receipt</a>)</li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+<h2>How to read this report</h2>
+<div class="card">
+  <ul style="margin:0;padding-left:18px;">
+    {% for claim, text in report.claims.items %}
+    <li>{{ text }}</li>
+    {% endfor %}
+  </ul>
+</div>
+
+<p class="muted"><a href="{% url 'reports' %}?{{ report_query }}">Back to Reports</a> &middot;
+<a href="{% url 'purchase_list' %}">Purchases</a> &middot;
+<a href="{% url 'mileage_trip_list' %}">Mileage</a></p>
+{% endblock %}

@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+{% block title %}Movement {{ facts.id }} — match and pairing{% endblock %}
+{% block content %}
+<h1>Register movement {{ facts.id }} — {{ facts.account_name }}</h1>
+<p class="help">
+  <a href="{% url 'account_register' facts.account_pk %}">{{ facts.account_name }} register</a>
+  · This page only shows facts and previews. Only an explicit Confirm writes, and it writes
+    through the reviewed match and pairing commands.
+</p>
+
+<div class="card">
+  <h2>This movement</h2>
+  <table>
+    <tr><th>Account</th><td>{{ facts.account_name }} · {{ facts.account_type }} ({{ facts.balance_noun }})</td></tr>
+    <tr><th>Statement date</th><td>{{ facts.statement_date }}</td></tr>
+    <tr><th>Amount</th><td>${{ facts.amount }} ({{ facts.amount_cents }} cents, {{ facts.currency }}) — a positive amount means this account's {{ facts.balance_noun }} increased</td></tr>
+    <tr><th>Description</th><td>{{ facts.description|default:"—" }}</td></tr>
+    <tr><th>External id</th><td>{% if facts.external_id %}{{ facts.external_id }} <span class="badge">{{ facts.external_namespace|default:"untrusted namespace" }}</span>{% else %}—{% endif %}</td></tr>
+    <tr><th>Source rows (lineage)</th><td>
+      {% for row in facts.rows %}
+        row {{ row.row_id }} ({{ row.kind }}) · import {{ row.import_id }} ({{ row.filename }}), row {{ row.ordinal }}{% if not forloop.last %}<br>{% endif %}
+      {% endfor %}
+    </td></tr>
+  </table>
+</div>
+
+{% if claim %}
+<div class="card">
+  <h2>Already resolved — recorded claim</h2>
+  <p>This movement has one current claim. It is not offered for a new match or pairing: a
+     movement is resolved once, and a wrong claim is fixed through a reviewed correction,
+     never by resolving the movement a second time.</p>
+  <table>
+    <tr><th>Claim</th><td>{{ claim.kind_label }}{% if claim.side != "single" %} / {{ claim.side }} side{% endif %} of event <code>{{ claim.event_key }}</code> revision {{ claim.revision }}</td></tr>
+    <tr><th>Confirmed by</th><td>{{ claim.actor }} on {{ claim.created_at|date:"Y-m-d H:i" }}, request <code>{{ claim.request_id }}</code></td></tr>
+    <tr><th>Reason recorded</th><td>{{ claim.reason }}</td></tr>
+  </table>
+</div>
+{% endif %}
+
+{% if receipt %}
+<div class="card">
+  <h2>{{ receipt.title }}</h2>
+  <table>
+    <tr><th>Event</th><td><code>{{ receipt.event_key }}</code> revision {{ receipt.revision }}</td></tr>
+    <tr><th>Request</th><td><code>{{ receipt.request_id }}</code>{% if receipt.replayed %} <span class="badge">replayed from the recorded claim — nothing was applied a second time</span>{% endif %}</td></tr>
+    {% if receipt.resolution_id %}
+    <tr><th>Claim</th><td>resolution {{ receipt.resolution_id }} · {{ receipt.kind }} / {{ receipt.side }} · posting record {{ receipt.posting_record_id }}</td></tr>
+    <tr><th>Candidate</th><td>{{ receipt.kind_label }} source {{ receipt.source_id }}</td></tr>
+    {% else %}
+    <tr><th>Pairing</th><td>movement {{ receipt.out_movement_id }} leaves → movement {{ receipt.in_movement_id }} enters · settlement {{ receipt.settlement_date }} · {{ receipt.gross_cents }} cents gross</td></tr>
+    <tr><th>Mapping</th><td>{{ receipt.mapping_label }}{% if receipt.no_business_posting %} <span class="badge">no business posting</span>{% endif %} · posting record {{ receipt.posting_record_id }}</td></tr>
+    {% endif %}
+    <tr><th>Statement rows linked</th><td>{% for row in receipt.attached_rows %}row {{ row }}{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>
+  </table>
+  <p class="help">The claim above records a decision and links statement-row evidence; it is
+     not itself a posting, and confirming this same request again returns this recorded outcome.</p>
+</div>
+{% endif %}
+
+{% if preview %}
+<div class="card">
+  <h2>Reviewed preview — confirm below only if these exact facts are right</h2>
+  <table>
+    <tr><th>Action</th><td>{% if preview.action == "confirm_existing" %}Match movement {{ facts.id }} to one existing recorded event{% else %}Pair movement {{ facts.id }} with movement {{ preview.second_movement_id|default:preview.first_movement_id }} as one settlement{% endif %}</td></tr>
+    <tr><th>Event</th><td><code>{{ preview.event_key }}</code> revision {{ preview.revision }}{% if preview.revisions %} (revisions on this event: {{ preview.revisions|join:", " }}){% endif %}{% if preview.posting_status %} · posting status {{ preview.posting_status }}{% endif %}</td></tr>
+    {% if preview.action == "confirm_existing" %}
+    <tr><th>Candidate</th><td>{{ preview.kind_label }} {{ preview.candidate.source_label }} (source id {{ preview.source_id }})</td></tr>
+    <tr><th>Candidate amounts</th><td>${{ preview.candidate.gross }} gross as ${{ preview.candidate.signed }} signed ({{ preview.candidate.currency }}) — {{ preview.candidate.direction }} on its account</td></tr>
+    <tr><th>Candidate dates</th><td>economic {{ preview.candidate.economic_date|default:"—" }} · recorded statement-side {{ preview.candidate.recorded_statement_date|default:"—" }} · matched with {{ facts.statement_date }}</td></tr>
+    {% if preview.candidate.corroborated_by %}
+    <tr><th>Corroborated by</th><td>{% for item in preview.candidate.corroborated_by %}{{ item }}{% if not forloop.last %}; {% endif %}{% endfor %}</td></tr>
+    {% endif %}
+    {% else %}
+    <tr><th>Pairing sides</th><td>movement {{ preview.out_movement_id }} ({{ preview.out_statement_date }} statement date) leaves {{ preview.out_account_id }} · movement {{ preview.in_movement_id }} ({{ preview.in_statement_date }}) enters {{ preview.in_account_id }}</td></tr>
+    <tr><th>Settlement date (you named it)</th><td>{{ preview.settlement_date }} — both original statement dates stay preserved: out {{ preview.out_statement_date }}, in {{ preview.in_statement_date }}</td></tr>
+    <tr><th>Gross</th><td>{{ preview.gross_cents }} cents {{ preview.currency }} on both register sides</td></tr>
+    <tr><th>Mapping</th><td>{{ preview.mapping_label }}{% if preview.no_business_posting %} <span class="badge">no business posting — no journal line</span>{% endif %}</td></tr>
+    <tr><th>Journal lines this pairing will post</th><td>
+      {% for line in preview.expected_lines %}
+        {{ line.direction }} {{ line.code }} {{ line.amount_cents }} cents {{ line.currency }} ({{ line.memo }}){% if not forloop.last %}<br>{% endif %}
+      {% empty %}
+        none — this pairing posts nothing
+      {% endfor %}
+    </td></tr>
+    <tr><th>Accounts</th><td>
+      {% for account in preview.accounts %}
+        {{ account.name }} ({{ account.account_type }}, {{ account.ownership }}) → ledger {{ account.ledger_code }}{% if not account.ledger_linked %} <span class="badge">links at confirmation</span>{% endif %}{% if not forloop.last %}<br>{% endif %}
+      {% endfor %}
+    </td></tr>
+    {% endif %}
+    <tr><th>Statement rows this confirmation links</th><td>
+      {% if preview.source_rows.items %}
+        {% for movement_id, rows in preview.source_rows.items %}
+          movement {{ movement_id }}: {% for row in rows %}row {{ row.row }} ({{ row.kind }}){% if not forloop.last %}, {% endif %}{% endfor %}{% if not forloop.last %}<br>{% endif %}
+        {% endfor %}
+      {% else %}
+        {% for row in preview.source_rows %}row {{ row.row }} ({{ row.kind }}){% if not forloop.last %}, {% endif %}{% endfor %}
+      {% endif %}
+    </td></tr>
+    {% if preview.date_review %}
+    <tr><th>Date review</th><td>{{ preview.date_review|length }} recorded date(s) differ from the statement date — see the notes; no tolerance is assumed.</td></tr>
+    {% endif %}
+    <tr><th>Review digest (bound into the confirmation)</th><td><code>{{ preview.digest }}</code></td></tr>
+  </table>
+  {% if preview.notes %}
+  <ul>
+    {% for note in preview.notes %}<li>{{ note }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="{{ preview.action }}">
+    <input type="hidden" name="token" value="{{ preview.token }}">
+    <input type="hidden" name="pair_page" value="{{ pairing.page }}">
+    <p><label>Reason (required — why this movement is this event or this settlement, in your own words)
+      <textarea name="reason" rows="3" required>{{ request.POST.reason }}</textarea></label></p>
+    <p><button class="btn" type="submit">Confirm exactly this previewed {{ preview.action|cut:"confirm_" }}</button></p>
+    <p class="help">Confirming uses only the facts this page signed into the token: the movement,
+      the candidate or pairing named above, this digest and your request id. If anything has changed
+      since you reviewed it, the confirmation is refused and nothing is written.</p>
+  </form>
+</div>
+{% endif %}
+
+{% if candidate_refusal %}
+<div class="caution"><strong>{{ candidate_refusal }}</strong></div>
+{% endif %}
+
+<div class="card">
+  <h2>Existing recorded events this movement could match</h2>
+  {% if claim %}
+  <p class="help">This movement already has a claim, so no candidate is offered for confirmation.</p>
+  {% endif %}
+  <table>
+    <tr><th>Candidate</th><th>Amounts</th><th>Dates</th><th>Event</th><th>State</th><th></th></tr>
+    {% for candidate in candidates %}
+    <tr>
+      <td>{{ candidate.kind_label }} {{ candidate.source_label }} (source id {{ candidate.source_id }})</td>
+      <td>gross {{ candidate.gross }} · signed {{ candidate.signed }} ({{ candidate.currency }}) — {{ candidate.direction }}</td>
+      <td>economic {{ candidate.economic_date|default:"—" }} · statement-side {{ candidate.recorded_statement_date|default:"—" }}</td>
+      <td>{% if candidate.event_key %}<code>{{ candidate.event_key }}</code> rev {{ candidate.revision|default:"—" }} ({{ candidate.posting_status }}){% else %}no posted event{% endif %}</td>
+      <td>
+        {% if candidate.used_by %}<span class="badge">already used by movement {{ candidate.used_by|join:", " }}</span>
+        {% elif candidate.compatible %}<span class="badge">ready</span>
+        {% else %}<span class="badge">blocked</span>{% endif %}
+        {% if candidate.ambiguous %}<span class="badge">ambiguous — several events agree; nothing is chosen for you</span>{% endif %}
+        {% for conflict in candidate.conflicts %}<br>{{ conflict }}{% endfor %}
+        {% for blocker in candidate.blockers %}<br>{{ blocker }}{% endfor %}
+        {% for note in candidate.notes %}<br><em>{{ note }}</em>{% endfor %}
+        {% if candidate.corroborated_by %}<br>corroborated by: {% for item in candidate.corroborated_by %}{{ item }}{% if not forloop.last %}; {% endif %}{% endfor %}{% endif %}
+      </td>
+      <td>
+        {% if candidate.selectable %}
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="preview_existing">
+          <input type="hidden" name="candidate_kind" value="{{ candidate.kind }}">
+          <input type="hidden" name="candidate_source" value="{{ candidate.source_id }}">
+          <input type="hidden" name="pair_page" value="{{ pairing.page }}">
+          <button class="btn secondary" type="submit">Preview this match</button>
+        </form>
+        {% else %}—{% endif %}
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="6">No existing recorded event matches this movement's facts. That is a real
+      answer: nothing is invented here, and a new event is recorded through its own reviewed path.</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h2>Register movements this one could pair with as one transfer</h2>
+  {% if pairing.refusal %}
+  <p class="caution">{{ pairing.refusal }}</p>
+  {% endif %}
+  <p class="help">Only pairings the accepted transfer contract supports are listed: equal cents,
+    distinct tracked accounts, one side leaving and one entering, an accepted owner-flow mapping.
+    The settlement date is asked for each pairing separately — neither statement date is assumed,
+    and no institution timing is guessed. Both original statement dates stay preserved. When more
+    pairings are supported than fit on one page, Previous and Next links walk every one of them:
+    the order is fixed (statement date, then movement id), so each supported pairing appears on
+    exactly one page and any of them can be previewed from its own page.</p>
+  <table>
+    <tr><th>Movement</th><th>Account</th><th>Statement date</th><th>Amount</th><th>Direction</th><th>Mapping it would use</th><th>Settlement date you reviewed</th></tr>
+    {% for option in pairing.rows %}
+    <tr>
+      <td>{{ option.movement_id }}</td>
+      <td>{{ option.account_name }} ({{ option.account_type }}, {{ option.balance_noun }})</td>
+      <td>{{ option.statement_date }}</td>
+      <td>${{ option.amount }}</td>
+      <td>{{ option.side_words }}</td>
+      <td>{{ option.mapping_label }}</td>
+      <td>
+        <form method="post" class="row">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="preview_transfer">
+          <input type="hidden" name="pair_with" value="{{ option.movement_id }}">
+          <input type="hidden" name="pair_page" value="{{ pairing.page }}">
+          <input type="date" name="settlement_date" required>
+          <button class="btn secondary" type="submit">Preview this pairing</button>
+        </form>
+      </td>
+    </tr>
+    {% empty %}
+    {% if not pairing.refusal %}
+    <tr><td colspan="7">No other registered movement currently pairs with this one at the exact
+      same cents and opposite direction. Nothing is guessed or created here.</td></tr>
+    {% endif %}
+    {% endfor %}
+  </table>
+  {% if pairing.has_previous or pairing.has_next %}
+  <p class="help">
+    {% if pairing.has_previous %}<a class="btn secondary" href="?page={{ pairing.previous_page }}">Previous pairings</a>{% endif %}
+    <span class="muted">Page {{ pairing.page }}{% if pairing.total is not None %} of {{ pairing.last_page }} · {{ pairing.total }} supported pairings{% else %} · supported pairings {{ pairing.first_index }} to {{ pairing.last_index }}, with more on the next page{% endif %}</span>
+    {% if pairing.has_next %}<a class="btn secondary" href="?page={{ pairing.next_page }}">Next pairings</a>{% endif %}
+  </p>
+  {% endif %}
+  {% if pairing.clamped %}
+  <p class="help">That page no longer holds pairings: the last page that does is shown instead,
+    and the pairings themselves are exactly the ones the transfer contract supports.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Still need to resolve this movement?</h2>
+  {% if claim %}
+  <p>This movement already has a recorded resolution.</p>
+  {% elif is_purchase %}
+  <p>Review the purpose and accounting effect before recording a new purchase.</p>
+  <p><a class="btn" href="{% url 'statement_classify' facts.id %}">Classify movement {{ facts.id }} as a new expense</a></p>
+  {% elif is_cash_inflow or is_card_credit %}
+  <p>Use the workflow that fits the statement entry. These links open in a new tab.</p>
+  <ul>
+    {% if is_cash_inflow %}
+    <li><a href="{% url 'payment_record' %}" target="_blank" rel="noopener">Record a client payment</a></li>
+    <li><a href="{% url 'receipt_review_queue' %}" target="_blank" rel="noopener">Review an already recorded receipt</a></li>
+    <li><a href="{% url 'historical_backfill_queue' %}" target="_blank" rel="noopener">Review eligible historical receipts</a></li>
+    {% endif %}
+    <li><a href="{% url 'expense_capture_list' %}" target="_blank" rel="noopener">Find the original purchase for a vendor refund</a>. Open the purchase and choose <strong>Record a vendor refund</strong>.</li>
+  </ul>
+  <p>Return here and refresh after the event is posted. Preview and confirm the match to that event. If the entry is a transfer, use the pairing section above. If you’re unsure, leave it in Needs Review.</p>
+  {% else %}
+  <p>This zero amount has no purchase or receipt to record. Leave it in Needs Review.</p>
+  {% endif %}
+</div>
+{% endblock %}

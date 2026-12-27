@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Review expense{% endblock %}
+{% block content %}
+<h1>Review expense {{ capture.pk }}</h1>
+
+<div class="card">
+  <h2 style="margin-top:0;">The capture — its own facts never change</h2>
+  <p>
+    <strong>Date:</strong> {{ capture.capture_date|date:"Y-m-d" }}<br>
+    <strong>Vendor:</strong> {{ capture.vendor|default:"—" }}<br>
+    <strong>Description:</strong> {{ capture.description|default:"—" }}<br>
+    <strong>Amount:</strong> ${{ capture.amount_cents|cents }} {{ capture.currency }}<br>
+    <strong>Purpose:</strong> {{ capture.business_purpose|default:"—" }}<br>
+    <strong>Receipt:</strong> {% if capture.has_current_evidence %}on file (optional evidence){% else %}none attached yet (optional evidence){% endif %}<br>
+    <strong>Status:</strong> <span class="badge{% if capture.review_status == 'needs_review' %} off{% endif %}">{{ capture.get_review_status_display }}</span>
+  </p>
+  <p class="muted">Capture ID {{ capture.pk }} · stable source event {{ capture.derived_event_key }}. Reviewing never rewrites the capture: the reviewed decision is recorded beside it.</p>
+</div>
+
+{% if review %}
+<div class="card">
+  <h2 style="margin-top:0;">Accepted review — recorded once</h2>
+  <table>
+    <tbody>
+      <tr><th>Use</th><td>{{ review.get_classification_display }}</td></tr>
+      <tr><th>Business part</th><td>${{ review.business_cents|cents }} {{ review.currency }}</td></tr>
+      <tr><th>Personal part</th><td>${{ review.personal_cents|cents }} {{ review.currency }}</td></tr>
+      <tr><th>Paid from</th><td>{{ review.funding_account.name }} ({{ review.get_funding_ownership_display }} funds)</td></tr>
+      <tr><th>Expense category</th><td>{{ review.expense_ledger.label|default:"none — no business part" }}</td></tr>
+      <tr><th>Reviewed</th><td>{{ review.reviewed_by }} on {{ review.reviewed_at|date:"Y-m-d H:i" }}</td></tr>
+    </tbody>
+  </table>
+  {% if review.no_business_posting %}
+    <p><strong>No business journal lines.</strong> Personal use of personal funds was recorded as the explicit no-post decision: zero journal lines, never a blank or guessed journal.</p>
+  {% elif review_entry_url %}
+    <div class="row"><a class="btn secondary" href="{{ review_entry_url }}">Open the journal entry this review posted</a></div>
+  {% endif %}
+  <p class="muted">An accepted review is immutable: it is never re-reviewed, re-posted or edited here. A later mistake is fixed through the reviewed correction path, which appends a new reviewed record instead of changing this one.</p>
+</div>
+{% endif %}
+
+{% if gate %}
+<div class="caution">{{ gate }} Nothing was recorded, and no review form is offered for this capture as it stands.</div>
+{% endif %}
+
+{% if missing_items and not review %}
+<div class="caution">
+  Still needs review: {{ missing_items|join:", " }}.
+  {% if offer_review %}Fill in the review below and preview it — nothing becomes final until you confirm it.{% else %}It stays in Needs Review until the blocker above is resolved.{% endif %}
+</div>
+{% endif %}
+
+{% if preview_digest %}
+<div class="card">
+  <h2 style="margin-top:0;">Preview — exactly what confirming would record</h2>
+  <p>
+    <strong>Use:</strong> {{ preview_classification }}<br>
+    <strong>Paid from:</strong> {{ preview_funding.name }} ({{ preview_funding.ownership }} funds)<br>
+    <strong>Business part:</strong> ${{ preview_business_cents|cents }} {{ capture.currency }}<br>
+    <strong>Personal part:</strong> ${{ preview_personal_cents|cents }} {{ capture.currency }}<br>
+    <strong>Expense category:</strong> {{ preview_ledger.label|default:"none — no business part" }}
+  </p>
+  <table>
+    <thead><tr><th>Ledger account</th><th>Direction</th><th>Amount</th><th>Why (the journal memo)</th></tr></thead>
+    <tbody>
+      {% for line in preview_lines %}
+      <tr>
+        <td>{{ line.label }}</td>
+        <td>{{ line.direction }}</td>
+        <td>${{ line.amount_cents|cents }} {{ line.currency }}</td>
+        <td class="muted">{{ line.memo }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if preview_no_post %}
+    <p><strong>No business journal lines.</strong> A wholly personal purchase paid from a personal account posts nothing: confirming records the audited no-post decision, never a blank or guessed journal.</p>
+  {% endif %}
+  <p class="help">
+    Each line's memo says what it means. Personal use of business funds posts as an
+    Owner Draw; a business purchase paid from a personal account settles against Owner
+    Contribution; the account that actually paid is credited in its own ledger account.
+  </p>
+  <p class="muted">Nothing on this page has been recorded yet. Confirming posts exactly these lines once, under event {{ capture.derived_event_key }} revision 1.</p>
+</div>
+
+{% if reconciliation_rows %}
+<div class="card">
+  <h2 style="margin-top:0;">Statement reconciliations this review touches</h2>
+  <table>
+    <thead><tr><th>Account</th><th>Period</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for row in reconciliation_rows %}
+      <tr>
+        <td>{{ row.account }}</td>
+        <td>{{ row.period_start|date:"Y-m-d" }} to {{ row.period_end|date:"Y-m-d" }}</td>
+        <td>{{ row.status }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">Confirming moves a reconciled checkpoint to Needs Recheck and keeps its prior review. A formally locked checkpoint blocks the confirmation instead, and nothing is posted.</p>
+</div>
+{% endif %}
+{% endif %}
+
+{% if offer_review %}
+<h2>{% if preview_digest %}Confirm this preview, or change a value and preview again{% else %}Tell me what this purchase was{% endif %}</h2>
+<form method="post">
+  {% csrf_token %}
+  {{ form.as_p }}
+  {% if preview_digest %}
+  <input type="hidden" name="preview_digest" value="{{ preview_digest }}">
+  {% endif %}
+  <div class="row">
+    <button class="btn" type="submit" name="action" value="preview">Preview exactly what this would record</button>
+    {% if preview_digest %}
+    <button class="btn caution-action" type="submit" name="action" value="confirm">Confirm and post this review once</button>
+    {% endif %}
+    <a class="btn secondary" href="{% url 'expense_capture_detail' capture.pk %}">Back to the capture</a>
+  </div>
+  <p class="help">
+    The capture's date, vendor, amount and currency are never typed here: the review
+    always stands on the capture exactly as it is recorded, and a receipt is optional
+    evidence, not a required fact.
+    {% if preview_digest %}
+    Confirming posts the preview above exactly once. If any value here, or any recorded
+    fact behind the preview, changed since that preview was issued, the confirmation is
+    refused, nothing is recorded, and you preview again.
+    {% endif %}
+  </p>
+</form>
+{% endif %}
+
+<div class="row">
+  <a class="btn secondary" href="{% url 'expense_capture_detail' capture.pk %}">Capture details and receipt</a>
+  <a class="btn secondary" href="{% url 'expense_capture_list' %}">Back to expenses</a>
+</div>
+{% endblock %}

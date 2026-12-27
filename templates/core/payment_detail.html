@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Payment detail{% endblock %}
+{% block content %}
+<h1>Payment from {{ payment.client.name }}</h1>
+<p>
+  <strong>${{ payment.amount_cents|cents }}</strong>
+  {% if payment.status == 'received' %}<span class="badge">Received</span>
+  {% elif payment.status == 'reversed' %}<span class="badge off">Reversed</span>
+  {% else %}<span class="badge off">Pending — evidence only</span>{% endif %}
+  {% if payment.needs_review %}<span class="badge off">Needs review</span>{% endif %}
+</p>
+
+<div class="card">
+  <h2 style="margin-top:0;">Receipt facts</h2>
+  <p>Notice date: {{ payment.notice_date|default:"—" }}</p>
+  <p>Confirmed receipt date: {{ payment.received_on|default:"— not yet confirmed —" }}</p>
+  <p>Bank-posted date: {{ payment.bank_posted_on|default:"— unknown —" }}</p>
+  <p>Receiving account: {{ payment.destination_account.name|default:"— none selected —" }}</p>
+  <p>Reference: {{ payment.reference|default:"—" }}</p>
+  <p>Applied: ${{ payment.consumed_cents|cents }} · Available: ${{ available_cents|cents }}</p>
+  {% if payment.review_note %}<p class="muted">{{ payment.review_note }}</p>{% endif %}
+</div>
+
+{% if payment.status == 'received' %}
+<p><a class="btn" href="{% url 'payment_apply' payment.pk %}">Apply to invoices</a> <a class="btn secondary" href="{% url 'receipt_review' payment.pk %}">Review ledger split</a></p>
+{% elif payment.status == 'pending' %}
+<p class="muted">This payment is pending. Confirm the receipt date and receiving account before it can fund an application.</p>
+<form method="post" action="{% url 'payment_confirm' payment.pk %}">
+  {% csrf_token %}
+  <p><label for="received_on">Confirmed receipt date</label><br>
+    <input type="date" id="received_on" name="received_on" required></p>
+  <p><label for="destination_account">Which account actually received it</label><br>
+    <select id="destination_account" name="destination_account" required>
+      <option value="">(choose an account)</option>
+      {% for account in accounts %}<option value="{{ account.pk }}">{{ account.name }}</option>{% endfor %}
+    </select></p>
+  {% if payment.needs_review %}
+  <p class="review-note">{{ payment.review_note }}</p>
+  <p><label><input type="checkbox" name="acknowledge_duplicate" value="1">
+    I have reviewed this and confirm these are distinct genuine receipts (not a duplicate).</label></p>
+  {% endif %}
+  <button class="btn" type="submit">Confirm as received</button>
+</form>
+{% endif %}
+
+<h2>Applications</h2>
+{% if applications %}
+<table>
+  <thead><tr><th>Target</th><th>Amount</th><th>Effective date</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+    {% for app in applications %}
+    <tr>
+      <td>
+        {% if app.invoice %}
+          <a href="{% url 'invoice_detail' app.invoice.pk %}">{{ app.invoice.number|default:app.invoice.pk }}</a>
+        {% else %}
+          <a href="{% url 'legacy_detail' app.legacy_invoice.pk %}">{{ app.legacy_invoice.number|default:app.legacy_invoice.original_id|default:app.legacy_invoice.pk }}</a> <span class="badge">legacy archive</span>
+          {% if app.legacy_baseline %}
+          <div class="muted">Applied against reviewed baseline: {{ app.legacy_baseline.reviewer|default:"—" }} · {{ app.legacy_baseline.evidence_label }} · balance ${{ app.legacy_baseline.known_balance_cents|cents }}</div>
+          {% endif %}
+        {% endif %}
+      </td>
+      <td>${{ app.amount_cents|cents }}</td>
+      <td>{{ app.effective_date }}</td>
+      <td>{% if app.status == 'applied' %}Applied{% else %}<span class="badge off">Reversed</span>{% endif %}</td>
+      <td>
+        {% if app.status == 'applied' %}
+        <form method="post" action="{% url 'payment_application_reverse' app.pk %}" style="display:inline;">
+          {% csrf_token %}
+          <input type="text" name="reason" placeholder="Reversal reason" required>
+          <button class="btn secondary" type="submit">Reverse</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">No applications yet.</p>{% endif %}
+
+<h2>Correction history</h2>
+{% if corrections %}
+<ul>
+  {% for c in corrections %}
+  <li>{{ c.created_at|date:"Y-m-d H:i" }} — {{ c.field }}: {{ c.previous_value }} → {{ c.new_value }} ({{ c.actor }}): {{ c.reason }}</li>
+  {% endfor %}
+</ul>
+{% else %}<p class="muted">No corrections recorded.</p>{% endif %}
+
+{% if payment.status != 'reversed' %}
+<h2>Reverse this payment</h2>
+<form method="post" action="{% url 'payment_reverse' payment.pk %}">
+  {% csrf_token %}
+  <input type="text" name="reason" placeholder="Reversal reason" required>
+  <button class="btn danger" type="submit">Reverse payment</button>
+</form>
+{% endif %}
+
+<p style="margin-top:24px;"><a href="{% url 'payment_list' %}">← Payments</a></p>
+{% endblock %}

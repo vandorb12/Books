@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block content %}
+{% if detail %}
+<h1>Client: {{ detail.name }} {% if not detail.is_active %}<span class="badge off">inactive</span>{% endif %}</h1>
+<div class="card">
+  <h2>Details</h2>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+      <label for="id_{{ field.html_name }}">{{ field.label }}</label>
+      {{ field }}
+      {{ field.errors }}
+    {% endfor %}
+    <div class="row">
+      <button class="btn" type="submit">Save client</button>
+      <a class="btn secondary" href="{% url 'client_list' %}">Back to clients</a>
+    </div>
+  </form>
+</div>
+<div class="card">
+  <h2>Engagements</h2>
+  {% if engagements %}
+  <table>
+    <tr><th>Description</th><th>Expected hours/week</th><th>Rates</th><th>Status</th><th></th></tr>
+    {% for e in engagements %}
+    <tr class="{% if not e.is_active %}inactive{% endif %}">
+      <td>{{ e.description }}</td>
+      <td>{{ e.expected_weekly_hours }}</td>
+      <td>{% for r in e.rates.all %}{{ r }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td>
+      <td>{% if e.is_active %}<span class="badge">active</span>{% else %}<span class="badge off">inactive</span>{% endif %}</td>
+      <td><a href="{% url 'engagement_detail' e.pk %}">Open</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No engagements yet.</p>{% endif %}
+</div>
+<div class="card">
+  <h2>Status</h2>
+  <form method="post" action="{% url 'client_toggle' detail.pk %}">
+    {% csrf_token %}
+    <input type="hidden" name="toggle" value="1">
+    {% if detail.is_active %}
+    <button class="btn danger" type="submit">Deactivate client</button>
+    {% else %}
+    <button class="btn" type="submit">Reactivate client</button>
+    {% endif %}
+  </form>
+  <p class="help">Deactivating keeps the client, its engagements, and rates intact; nothing is deleted.</p>
+</div>
+{% else %}
+<h1>Clients</h1>
+<div class="card">
+  <p><a class="btn" href="{% url 'client_create' %}">+ Add client</a></p>
+  {% if clients %}
+  <table>
+    <tr><th>Name</th><th>Email</th><th>Default term</th><th>Late wording</th><th>Status</th></tr>
+    {% for c in clients %}
+    <tr class="{% if not c.is_active %}inactive{% endif %}">
+      <td><a href="{% url 'client_detail' c.pk %}">{{ c.name }}</a></td>
+      <td>{{ c.email|default:"—" }}</td>
+      <td>{{ c.get_default_payment_term_display|default:"(inherit business)" }}</td>
+      <td>{% if c.late_payment_wording %}custom{% else %}(inherit){% endif %}</td>
+      <td>{% if c.is_active %}<span class="badge">active</span>{% else %}<span class="badge off">inactive</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No clients yet.</p>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

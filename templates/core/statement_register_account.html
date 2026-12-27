@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}{{ account.name }} register{% endblock %}
+{% block content %}
+<h1>{{ account.name }} — statement register</h1>
+<p class="help">
+  <a href="{% url 'statement_import_stage' %}">Stage a statement CSV</a>
+  · <a href="{% url 'account_reconcile' account.pk %}">Statement reconciliation</a>
+  · <a href="{% url 'statement_import_list' %}">All staged imports</a>
+  · <a href="{% url 'account_list' %}">Accounts</a>
+</p>
+
+{% if filter_state.active %}
+<div class="caution" data-filtered-review="1">
+  <strong>Showing only the register rows named by the report notice.</strong>
+  {% if filter_state.matched_count %}The {{ filter_state.matched_count }} matching row(s) are shown below; the rest of this account page is unchanged.{% else %}No matching register row is present in this account's register now.{% endif %}
+  {% if filter_state.return_url %}Opening this filtered view changed nothing; it did not resolve, post or reconcile any row. <a href="{{ filter_state.return_url }}">Return to the report with its dates unchanged</a>{% endif %}
+  {% if filter_state.missing_count %}<p class="muted" style="margin:4px 0 0;">{{ filter_state.missing_count }} named row(s) ({{ filter_state.missing_ids|join:", " }}) are not in this account's register now; they may have been resolved or removed, or the report notice may be stale. They are not invented or shown.</p>{% endif %}
+  {% if filter_state.malformed %}<p class="muted" style="margin:4px 0 0;">Some filter values were unreadable and were ignored; only readable row ids are shown.</p>{% endif %}
+  {% if filter_state.no_valid_ids %}<p class="muted" style="margin:4px 0 0;">The filter did not name any readable row id, so no register rows are shown rather than showing the whole register.</p>{% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+  <table>
+    <tr><th>Account</th><td>{{ account.name }} · {{ account.account_type }} ({{ balance_noun }})</td></tr>
+    <tr><th>Movements in the register</th><td>{{ movement_count }}</td></tr>
+    <tr><th>Signed total</th><td>${{ movement_total }}</td></tr>
+    <tr><th>Rows still in Needs Review</th><td>{{ pending_total }}</td></tr>
+    <tr><th>Confirmation receipts</th><td>{{ receipt_total }}</td></tr>
+  </table>
+  <p class="help">The signed total is this account's own balance direction: a positive amount means its {{ balance_noun }} increased, a negative amount means it decreased. These are register facts from confirmed statement rows — nothing here is posted to the ledger, and a movement is not revenue or an operating expense by itself.</p>
+</div>
+
+{% if pending_total %}
+<div class="caution">
+  <strong>{{ pending_total }} staged row(s) for this account are not registered yet.</strong>
+  <p>They stay visible until you decide them: nothing is dropped, and nothing is merged with a similar movement on its own.</p>
+  <table>
+    <tr><th>Staged import</th><th>Unregistered rows</th><th></th></tr>
+    {% for entry in pending_imports %}
+    <tr>
+      <td>{{ entry.import_id }} · {{ entry.filename }}</td>
+      <td>{{ entry.pending }}</td>
+      <td><a href="{% url 'statement_register_review' entry.import_id %}">Review this file against the register</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% if pending_truncated %}
+  <p class="help">The first {{ pending_imports|length }} imports are listed here; the rest are on the <a href="{% url 'statement_import_list' %}">staged imports list</a>.</p>
+  {% endif %}
+</div>
+{% else %}
+<div class="card">
+  <p>Every staged row previewed for this account is registered or linked. Nothing is waiting in Needs Review.</p>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Register movements ({{ movement_count }} total{% if page_obj.has_other_pages %}, page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}{% endif %}{% if filter_state.active %}; filtered to {{ filter_state.matched_count }} named row{{ filter_state.matched_count|pluralize }}{% endif %})</h2>
+  <table>
+    <tr><th>Date</th><th>Amount</th><th>Description</th><th>External id</th><th>Source rows</th><th>Registered from</th><th></th></tr>
+    {% for movement in movements %}
+    <tr>
+      <td>{{ movement.date }}</td>
+      <td>${{ movement.amount }}</td>
+      <td>{{ movement.description|default:"—" }}</td>
+      <td>{% if movement.external_id %}{{ movement.external_id }} <span class="badge">{{ movement.external_namespace }}</span>{% else %}—{% endif %}</td>
+      <td>{{ movement.source_count }}</td>
+      <td>import {{ movement.import_id }} ({{ movement.filename }}), row {{ movement.ordinal }}</td>
+      <td><a href="{% url 'statement_match' movement.movement_id %}">Match or pair this movement</a></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="7">{% if filter_state.active %}No matching register row is present in this account's register now. Return to the report to see its current coverage notice.{% else %}This account's register holds no movements yet. Stage a statement CSV and review it.{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  {% if page_obj.has_other_pages %}
+  <p class="row">
+    {% if page_obj.has_previous %}<a class="btn secondary" href="?page={{ page_obj.previous_page_number }}{{ filter_state.carry_query }}">Previous</a>{% endif %}
+    <span class="muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}<a class="btn secondary" href="?page={{ page_obj.next_page_number }}{{ filter_state.carry_query }}">Next</a>{% endif %}
+  </p>
+  {% endif %}
+</div>
+
+{% if recent_receipts %}
+<div class="card">
+  <h2>Recent confirmations</h2>
+  <table>
+    <tr><th>Receipt</th><th>When</th><th>By</th><th>Import</th><th>Namespace</th><th>New movements</th></tr>
+    {% for receipt in recent_receipts %}
+    <tr>
+      <td>#{{ receipt.receipt_id }}</td>
+      <td>{{ receipt.created_at|date:"Y-m-d H:i" }}</td>
+      <td>{{ receipt.actor }}</td>
+      <td><a href="{% url 'statement_register_review' receipt.import_id %}">{{ receipt.import_id }}</a></td>
+      <td>{{ receipt.namespace|default:"none" }}</td>
+      <td>{{ receipt.new_movements }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="help">A receipt records a decision, not a posting. Confirming the same request again returns the recorded outcome instead of applying it twice.</p>
+</div>
+{% endif %}
+{% endblock %}

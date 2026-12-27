@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Purchases{% endblock %}
+{% block content %}
+<h1>Client Purchases</h1>
+<p class="muted">
+  Capture dated client purchases for reimbursement. Each purchase is a source
+  record reserved to exactly one invoice; the same purchase can't appear on two
+  active drafts. No receipt or category is required before capture.
+</p>
+<p><a class="btn" href="{% url 'purchase_create' %}">+ Capture a purchase</a></p>
+
+{% if blocked_count %}
+<div class="caution">
+  <strong>{{ blocked_count }}</strong> captured purchase{{ blocked_count|pluralize }} cannot be billed yet: the expense linked to {{ blocked_count|pluralize:"it,them" }} no longer stands as one wholly business charge, or the posting behind it no longer matches. Open the purchase for the exact recorded reason. Nothing here has changed the books.
+</div>
+{% endif %}
+
+{% if groups %}
+  {% for group in groups %}
+  <h2>{{ group.client.name }} <span class="badge">{{ group.purchases|length }}</span></h2>
+  <table>
+    <thead>
+      <tr><th>Date</th><th>Vendor</th><th>Description</th><th>Purpose</th><th>Amount</th><th>Status</th><th>Receipt</th></tr>
+    </thead>
+    <tbody>
+      {% for p in group.purchases %}
+      <tr>
+        <td><a href="{% url 'purchase_detail' p.pk %}">{{ p.purchase_date|date:"Y-m-d" }}</a></td>
+        <td>{{ p.vendor|default:"—" }}</td>
+        <td>{{ p.description }}</td>
+        <td>{{ p.business_purpose|default:"—" }}</td>
+        <td>${{ p.amount_cents|cents }}</td>
+        <td>
+          <span class="badge">{{ p.billing_status }}</span>
+          {% if p.billing_blocker %}<br><span class="badge off">billing blocked</span>{% endif %}
+        </td>
+        <td>{% if p.current_receipt %}<span class="badge">✓ file</span>{% else %}<span class="badge off">Missing</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endfor %}
+{% else %}
+  <p>No purchases captured yet.</p>
+{% endif %}
+{% endblock %}

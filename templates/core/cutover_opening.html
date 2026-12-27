@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Opening checkpoints{% endblock %}
+{% block content %}
+<h1>Reviewed opening checkpoint</h1>
+
+<p>
+An opening checkpoint states what one tracked account held on the closing date of a
+statement you have actually read. It is a <strong>balance</strong>, not income: a
+checkpoint never creates revenue, an expense, an invoice or a payment, and it is never
+counted in income or expense totals. It only tells the ledger where an account started,
+so activity after that date rests on a verified starting balance.
+</p>
+<p class="muted">
+Nothing is guessed here. You type the closing date, the closing balance exactly as the
+statement shows it, and how to find that statement again. The preview shows the exact
+effect and records nothing; only the final confirmation posts.
+</p>
+
+<h2>Current verified checkpoints</h2>
+{% if checkpoints %}
+<table>
+  <thead><tr><th>Account</th><th>Closing date</th><th>Closing balance</th><th>Evidence</th><th>Reviewer</th><th>Revision</th><th>Journal</th></tr></thead>
+  <tbody>
+    {% for row in checkpoints %}
+    <tr>
+      <td>{{ row.account.name }} <span class="muted">({{ row.account.get_ownership_display }})</span></td>
+      <td>{{ row.state.closing_date|date:"Y-m-d" }}</td>
+      <td>{% if row.state.closing_balance_cents is not None %}${{ row.state.closing_balance_cents|cents }}{% else %}<span class="muted">not preserved</span>{% endif %}</td>
+      <td>{{ row.state.source_ref }}</td>
+      <td>{{ row.state.reviewer }}</td>
+      <td>{{ row.state.revision }}</td>
+      <td>{% if row.state.entry_id %}<a href="{% url 'journal_entry' row.state.entry_id %}">#{{ row.state.entry_id }}</a>{% else %}no journal line{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="muted">
+Choosing an account that already has a verified <strong>business</strong> checkpoint is the
+explicit <strong>reanchor</strong> command: the current checkpoint is explicitly reversed and the
+new one recorded as the next revision of the same opening event, with a reason. The superseded
+checkpoint stays in the journal as history with its own source reference — nothing is silently
+overwritten.
+</p>
+{% else %}
+<p class="muted">
+No account has a verified opening checkpoint yet, so no balance-coverage claim applies anywhere in
+the journal. The first checkpoint you confirm for an account starts its coverage from that date.
+</p>
+{% endif %}
+
+<h2>Record a checkpoint from a statement you verified</h2>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<ul class="errorlist">{{ form.non_field_errors }}</ul>{% endif %}
+  {% for field in form %}
+  <p>
+    <label for="{{ field.id_for_label }}">{{ field.label }}</label><br>
+    {{ field }}
+    {% if field.help_text %}<span class="help">{{ field.help_text }}</span>{% endif %}
+    {% if field.errors %}<span class="field-errors">{{ field.errors|striptags }}</span>{% endif %}
+  </p>
+  {% endfor %}
+  <button class="btn" type="submit">Preview the exact effect</button>
+  <a class="btn secondary" href="{% url 'journal' %}">Back to the journal</a>
+</form>
+
+<p class="muted">
+A verified <strong>zero</strong> balance is a legitimate checkpoint: enter <strong>0.00</strong>. It is
+recorded as an explicit reviewed decision with no journal line, never as an invented zero amount.
+A <strong>personal</strong> account's checkpoint stays in its own register: it creates no business
+asset or liability and never appears as business coverage.
+</p>
+{% endblock %}

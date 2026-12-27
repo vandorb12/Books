@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% load l10n %}
+{% block content %}
+<style>{% include 'core/week_help.css' %}
+.day-row {border:0; border-top:1px solid var(--line); margin:14px 0; padding:6px 0; min-width:0}
+.day-row legend {padding-right:10px}
+.day-fields {display:grid; gap:10px; grid-template-columns:minmax(90px,1fr) 2fr 2fr}
+.day-fields input {width:100%; min-width:0; box-sizing:border-box}
+.day-fields label {margin-top:0}
+.day-fields > div {min-width:0}
+@media (max-width:720px) {
+  .day-fields {grid-template-columns:5rem minmax(0,1fr)}
+  .day-fields > :last-child {grid-column:1/-1}
+}
+</style>
+<div class="week-page">
+<h1>Enter hours day by day</h1>
+<p><strong>{{ ww.engagement.client.name }}</strong> — {{ ww.engagement.description }}</p>
+<p>Week <strong>{{ ww.service_start_date }} – {{ ww.service_end_date }}</strong> · Status: <strong>{{ ww.get_status_display }}</strong></p>
+<p class="help">Changes apply to <strong>this week only</strong>. Your usual schedule stays the same.</p>
+{% if holidays %}
+<p class="help"><strong>Holiday reminder:</strong> {% for date, name in holidays.items %}{{ date }} — {{ name }}{% if not forloop.last %}; {% endif %}{% endfor %}. Nothing is deducted automatically: enter the hours you actually worked.</p>
+{% endif %}
+{% if missing_years %}<p class="help">No US federal holiday data is loaded for {{ missing_years|join:", " }}. Check holidays yourself before confirming.</p>{% endif %}
+{% if form.non_field_errors %}<ul class="messages">{% for error in form.non_field_errors %}<li class="error">{{ error }}</li>{% endfor %}</ul>{% endif %}
+<form method="post" id="daily-entry-form" action="{% url 'workweek_daily_entry' ww.pk %}">
+{% csrf_token %}
+{% with cmd=command %}{% include "core/_week_command.html" %}{% endwith %}
+<section class="card" aria-labelledby="day-hours-heading">
+  <h2 id="day-hours-heading">1. The hours you actually worked</h2>
+  <p>Enter the full hours for each day. Use 0 for a day off. Give a reason for each change.</p>
+  <datalist id="adjustment-categories"><option value="Vacation"><option value="Sick / Personal"><option value="PTO / Other"><option value="Extra work"><option value="Other"></datalist>
+    {% for row in rows %}
+    <fieldset class="day-row" data-saved="{{ row.saved|unlocalize }}">
+      <legend><strong>{{ row.label }}</strong> <span class="help">· saved {{ row.saved|floatformat:2 }} h</span></legend>
+      {% if row.holiday %}<span class="help">{{ row.holiday }}</span>{% endif %}
+      <div class="day-fields">
+        <div><label for="{{ row.hours.id_for_label }}">Hours</label>{{ row.hours.errors }}{{ row.hours }}</div>
+        <div><label for="{{ row.category.id_for_label }}">Reason</label>{{ row.category.errors }}{{ row.category }}</div>
+        <div><label for="{{ row.note.id_for_label }}">Note (optional)</label>{{ row.note.errors }}{{ row.note }}</div>
+      </div>
+    </fieldset>
+    {% endfor %}
+  <p class="help">Fill in every weekday. Blank weekend hours count as zero.</p>
+</section>
+<section class="card" aria-labelledby="day-total-heading">
+  <h2 id="day-total-heading">2. Check the total, then choose</h2>
+  <div class="card" id="daily-total" aria-live="polite" aria-atomic="true">
+    <p>Saved hours for this week: <strong>{{ saved_total|floatformat:2 }}</strong></p>
+    <p>Hours entered here: <strong id="entered-total">{% if entered_total is not None %}{{ entered_total|floatformat:2 }}{% else %}—{% endif %}</strong></p>
+    <p class="help">Books records the difference for each changed day and keeps your earlier adjustments.</p>
+  </div>
+  <p><button type="submit" class="btn" name="intent" value="confirm" formnovalidate>Save these day hours and confirm this week</button></p>
+  <p><button type="submit" class="btn secondary" name="intent" value="save" formnovalidate>Save day changes only</button></p>
+  <p><a href="{% url 'workweek_detail' ww.pk %}">Cancel — return to the week without saving anything</a></p>
+  <noscript><p>The running total needs JavaScript. Saving still checks every day and records the exact total Books worked out.</p></noscript>
+</section>
+</form>
+<p>{% if calendar_return_url %}<a href="{{ calendar_return_url }}">&larr; Work calendar</a>{% else %}<a href="{% url 'work_calendar' %}">&larr; Work calendar</a>{% endif %} · <a href="{% url 'workweek_detail' ww.pk %}">This week</a> · <a href="{% url 'workweek_pending_list' %}">Needs Confirmation</a></p>
+<script>
+/* Display only: the saved total and the recorded differences are worked out
+   server-side from exact decimals (core.daily_entry), never from this sum. */
+(function () {
+  const form = document.getElementById('daily-entry-form');
+  const out = document.getElementById('entered-total');
+  if (!form || !out) return;
+  const inputs = Array.from(form.querySelectorAll('.day-row input[type=number]'));
+  const show = () => {
+    let sum = 0;
+    let complete = true;
+    inputs.forEach((input) => {
+      const row = input.closest('.day-row');
+      const value = Number(input.value);
+      const changed = value !== Number(row.dataset.saved);
+      for (const field of row.querySelectorAll('input[type=text]')) {
+        field.parentElement.hidden = !changed && !field.value && !row.querySelector('.errorlist');
+      }
+      if (!input.validity.valid) complete = false;
+      sum += Math.round(value * 100);
+    });
+    out.textContent = complete ? (sum / 100).toFixed(2) : 'Check daily hours';
+  };
+  inputs.forEach((input) => input.addEventListener('input', show));
+  show();
+})();
+</script>
+</div>
+{% endblock %}

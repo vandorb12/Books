@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Preview backfill batch{% endblock %}
+{% block content %}
+<h1>Preview — exactly what confirming this backfill batch would record</h1>
+
+<div class="card">
+  <h2 style="margin-top:0;">The account and its verified anchor</h2>
+  <p><strong>{{ account.name }}</strong> ({{ account.get_account_type_display }},
+     {{ account.get_ownership_display }}, {{ account.currency }}).</p>
+  <p>Anchor: statement closing <strong>{{ checkpoint.anchor_date|date:"Y-m-d" }}</strong> at
+     <strong>${{ checkpoint.closing_balance_cents|cents }} {{ account.currency }}</strong>,
+     revision {{ checkpoint.revision }}.</p>
+  <p class="muted">The anchor date, balance and revision are read from the account's current verified
+  checkpoint. If the checkpoint, a receipt or a review changes before you confirm, the confirmation is
+  refused and nothing is recorded.</p>
+  <p>Batch identity: <code>{{ batch_key }}</code></p>
+  <p>Reason you gave: {{ reason }}</p>
+</div>
+
+{% for item in preview_items %}
+<div class="card">
+  <h2 style="margin-top:0;">{{ item.client_name }} — ${{ item.amount_cents|cents }} {{ item.currency }} on {{ item.economic_date|date:"Y-m-d" }}</h2>
+  <p class="muted">Posted at its <strong>original</strong> economic date, under event
+  <code>{{ item.event_key }}</code>. The split you entered:</p>
+  <table>
+    <thead><tr><th>Component</th><th>You typed</th></tr></thead>
+    <tbody>
+      {% for comp in item.components %}
+      <tr><td>{{ comp.label }}</td><td>{{ comp.typed }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <p>The journal entry for this receipt:</p>
+  <table>
+    <thead><tr><th>Ledger account</th><th>Direction</th><th>Amount</th></tr></thead>
+    <tbody>
+      {% for line in item.lines %}
+      <tr><td>{{ line.label }}</td><td>{{ line.direction }}</td><td>${{ line.amount_cents|cents }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if item.bridge %}
+  <p>The linked balance-only opening bridge for this receipt, dated at the anchor:</p>
+  <table>
+    <thead><tr><th>Ledger account</th><th>Direction</th><th>Amount</th></tr></thead>
+    <tbody>
+      {% for line in item.bridge.lines %}
+      <tr><td>{{ line.label }}</td><td>{{ line.direction }}</td><td>${{ line.amount_cents|cents }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">Bridge dated {{ item.bridge.economic_date|date:"Y-m-d" }}. It offsets the receipts that came
+  before the opening balance so the verified account balance is not changed by history that predates
+  it. It is not income and not expense.</p>
+  {% else %}
+  <p class="muted">This receipt does not move the account balance at the anchor, so it needs no bridge.</p>
+  {% endif %}
+</div>
+{% endfor %}
+
+<form method="post" action="{% url 'historical_backfill_confirm' account.pk %}">
+  {% csrf_token %}
+  {% for item in preview_items %}
+  <input type="hidden" name="select-{{ item.payment_id }}" value="on">
+  {% for comp in item.components %}
+  <input type="hidden" name="{{ comp.name }}-{{ item.payment_id }}" value="{{ comp.typed }}">
+  {% endfor %}
+  {% endfor %}
+  <input type="hidden" name="reason" value="{{ reason }}">
+  <input type="hidden" name="preview_signature" value="{{ preview_signature }}">
+  <div class="row">
+    <button class="btn" type="submit">Confirm and post this batch</button>
+    <a class="btn secondary" href="{% url 'historical_backfill' account.pk %}">Cancel — go back</a>
+  </div>
+</form>
+<p class="muted">Confirming records the batch, each receipt's accepted component review, each posting
+and each bridge together, or none of them. Confirming the same batch again posts nothing new.</p>
+{% endblock %}

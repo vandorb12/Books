@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Client funds{% endblock %}
+{% block content %}
+<h1>Available client funds</h1>
+<p class="muted">Available funds are the unapplied remainder of real received receipts — never a separate or invented payment. A pending refund reserves funds but moves none until you confirm the actual disbursement.</p>
+<p><a class="btn" href="{% url 'payment_list' %}">Payments</a> <a class="btn" href="{% url 'receivables' %}">Receivables</a></p>
+
+{% if clients %}
+  {% for group in clients %}
+  <h2>{{ group.client.name}} — ${{ group.available_cents|cents }} available{% if group.reserved_cents %} · ${{ group.reserved_cents|cents }} reserved for refunds{% endif %}</h2>
+  <table>
+    <thead><tr><th>Receipt</th><th>Amount</th><th>Applied</th><th>Reserved</th><th>Available</th><th>Purpose</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% for row in group.payments %}
+      <tr>
+        <td><a href="{% url 'payment_detail' row.payment.pk %}">#{{ row.payment.pk }}</a></td>
+        <td>${{ row.amount_cents|cents }}</td>
+        <td>${{ row.consumed_cents|cents }}</td>
+        <td>${{ row.reserved_cents|cents }}</td>
+        <td>${{ row.available_cents|cents }}
+          {% if row.credits %}
+          <div class="muted">advance/other ${{ row.other_available_cents|cents }} · credits ${{ row.credit_cents|cents }}</div>
+          {% endif %}
+          {% if row.reviewed_pools %}
+          {% for pool in row.reviewed_pools %}
+          <div class="muted">{{ pool.label }} ${{ pool.remaining_cents|cents }} left of ${{ pool.reviewed_cents|cents }}</div>
+          {% endfor %}
+          {% endif %}
+        </td>
+        <td>
+          {% if row.classification %}{{ row.classification.get_purpose_display }}{% else %}Unexplained — Needs Review{% endif %}
+        </td>
+        <td>
+          <form method="post" action="{% url 'funds_classify' row.payment.pk %}" class="inline">
+            {% csrf_token %}
+            <select name="purpose">
+              <option value="needs_review">Needs Review</option>
+              <option value="accidental_credit">Accidental excess / credit</option>
+              <option value="service_advance">Intentional service advance</option>
+              <option value="other_reviewed">Other reviewed purpose</option>
+            </select>
+            <button type="submit" class="btn small">Classify</button>
+          </form>
+          {% if row.available_cents %}
+          <form method="post" action="{% url 'refund_create' row.payment.pk %}" class="inline">
+            {% csrf_token %}
+            <input type="hidden" name="request_id" value="{{ row.refund_request_id }}">
+            {% if row.credits or row.reviewed_credit_cents %}
+            <select name="correction_credit" aria-label="Source funds being returned">
+              <option value="">(Not tied to a specific source pool)</option>
+              {% if row.reviewed_credit_cents %}
+              <option value="receipt_credit">Reviewed client credit on this receipt (${{ row.reviewed_credit_remaining_cents|default:0|cents }} left of ${{ row.reviewed_credit_cents|cents }})</option>
+              {% endif %}
+              {% for item in row.credits %}
+              <option value="{{ item.credit.pk }}">Correction credit #{{ item.credit.pk }} (${{ item.remaining_cents|cents }})</option>
+              {% endfor %}
+            </select>
+            {% endif %}
+            <input type="number" step="0.01" min="0.01" name="amount" placeholder="Refund $" size="6">
+            <button type="submit" class="btn small">Propose refund</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endfor %}
+{% else %}<p class="muted">No unapplied client funds available yet.</p>{% endif %}
+
+{% if pending_intents %}
+<h2>Pending refund proposals</h2>
+<table>
+  <thead><tr><th>Client</th><th>Amount</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+    {% for intent in pending_intents %}
+    <tr>
+      <td>{{ intent.client.name }}</td>
+      <td>${{ intent.amount_cents|cents }}</td>
+      <td><span class="badge off">Proposed — reserved</span></td>
+      <td><a href="{% url 'refund_detail' intent.pk %}">Review</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

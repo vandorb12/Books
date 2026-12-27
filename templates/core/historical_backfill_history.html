@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Backfilled history — {{ account.name }}{% endblock %}
+{% block content %}
+<h1>Backfilled history — {{ account.name }}</h1>
+
+<div class="card">
+  <h2 style="margin-top:0;">The verified anchor this history is balanced against</h2>
+  {% if checkpoint %}
+  <p>Statement closing <strong>{{ checkpoint.closing_date|date:"Y-m-d" }}</strong> at
+     <strong>${{ checkpoint.closing_balance_cents|cents }} {{ account.currency }}</strong>
+     (revision {{ checkpoint.revision }}). Source: {{ checkpoint.source_ref|default:"recorded opening evidence" }}.</p>
+  {% else %}
+  <p class="caution">This account has no verified opening checkpoint, so nothing here can be balanced
+  against an anchor. Record its reviewed opening position first.</p>
+  {% endif %}
+  <p class="muted">This page reads only: opening it posted, corrected, bridged or charted nothing.
+  <a href="{% url 'historical_backfill' account.pk %}">Backfill more history</a> ·
+  <a href="{% url 'historical_backfill_queue' %}">Back to the queue</a></p>
+</div>
+
+{% if blocked %}
+<div class="card">
+  <h2 style="margin-top:0;">What this account cannot offer yet</h2>
+  <ul>
+    {% for fact in blocked %}<li>{{ fact.plain }}<div class="muted">{{ fact.text }}</div></li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if rows %}
+{% for row in rows %}
+<div class="card">
+  {% if row.kind == "expense" %}
+  <h2 style="margin-top:0;">Reviewed historical expense —
+    ${{ row.recorded_amount_cents|cents }} {{ account.currency }} on
+    {{ row.economic_date|date:"Y-m-d" }}</h2>
+  <p class="muted">Reviewed in batch <code>{{ row.batch_key }}</code>, under event
+    <code>{{ row.event_key }}</code>, currently posting revision {{ row.revision|default:"—" }}
+    (journal entry {{ row.entry_id|default:"—" }}, opening bridge entry
+    {{ row.bridge_entry_id|default:"none needed" }}).</p>
+  {% else %}
+  <h2 style="margin-top:0;">{{ row.client_name|default:"source receipt" }} —
+    original receipt ${{ row.recorded_amount_cents|cents }} {{ account.currency }} on
+    {{ row.economic_date|date:"Y-m-d" }}</h2>
+  <p class="muted">Reviewed in batch <code>{{ row.batch_key }}</code>, under event
+    <code>{{ row.event_key }}</code>, currently posting revision {{ row.revision|default:"—" }}
+    (journal entry {{ row.entry_id|default:"—" }}).</p>
+  {% endif %}
+
+  <table>
+    <thead><tr><th></th><th>Amount</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>What the batch reviewed</strong></td>
+        <td>${{ row.batch_amount_cents|cents }}</td>
+      </tr>
+      <tr>
+        <td><strong>What stands now{% if row.corrected %} — after a reviewed correction{% endif %}</strong></td>
+        <td><strong>${{ row.current_amount_cents|cents }}</strong></td>
+      </tr>
+    </tbody>
+  </table>
+
+  {% if row.kind == "expense" %}
+  <table>
+    <thead><tr><th>Reviewed split of this purchase</th><th>What the batch reviewed</th><th>What stands now</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>Business part — expense category {{ row.expense_ledger_code|default:"—" }}</td>
+        <td>${{ row.original_business_cents|cents }} ({{ row.original_expense_ledger_code|default:"—" }})</td>
+        <td>${{ row.business_cents|cents }}</td>
+      </tr>
+      <tr>
+        <td>Personal part</td>
+        <td>${{ row.original_personal_cents|cents }}</td>
+        <td>${{ row.personal_cents|cents }}</td>
+      </tr>
+      <tr>
+        <td>Use</td>
+        <td>{{ row.original_classification }}</td>
+        <td>{{ row.classification }}</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="muted">The event posted once at its original date; its opening bridge keeps the verified
+    opening checkpoint exactly as balanced as it was. This row records what the reviewed batch actually
+    posted: register movement {{ row.movement_id }}, capture <code>{{ row.capture_token }}</code>,
+    originally reviewed by {{ row.original_reviewed_by }} as {{ row.original_classification }}{% if row.corrected %},
+    now standing as {{ row.classification }} reviewed by {{ row.reviewed_by }}{% endif %}. Statement rows attached
+    to the posting: {% for ref in row.statement_refs %}<code>{{ ref }}</code> {% endfor %}</p>
+  {% else %}
+  <table>
+    <thead><tr><th>Component that stands now</th><th>Amount</th></tr></thead>
+    <tbody>
+      {% for comp in row.components %}
+      <tr><td>{{ comp.label }}</td><td>{{ comp.text }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">The components shown are the split that currently stands for this source. The original
+  receipt and its accepted review are never rewritten: a correction is recorded alongside them, and this
+  table names both.</p>
+
+  <p>Bank evidence that stands for this source:
+    <strong>{{ row.current_evidence.reference|default:"—" }}</strong>
+    <span class="muted">{{ row.current_evidence.evidence_note }}</span></p>
+  {% endif %}
+
+  {% if row.corrections %}
+  <h3>Reviewed corrections of this source</h3>
+  {% for correction in row.corrections %}
+  <div class="card" style="background:#fbfcfe;">
+    {% if row.kind == "expense" %}
+    <p style="margin:0 0 6px;"><strong>{{ correction.previous_classification }} → {{ correction.classification }}</strong>
+      split ${{ correction.previous_business_cents|cents }} / ${{ correction.previous_personal_cents|cents }} →
+      ${{ correction.business_cents|cents }} / ${{ correction.personal_cents|cents }}
+      <span class="badge">revision {{ correction.previous_revision }} → {{ correction.revision }}</span>
+      <span class="muted">{{ correction.reviewed_on|date:"Y-m-d" }} by {{ correction.reviewer }}</span></p>
+    <p class="muted">Correction request <code>{{ correction.request_id }}</code> — journal entry
+      {{ correction.entry_id|default:"—" }}, bridge entry {{ correction.bridge_entry_id|default:"—" }};
+      expense category {{ correction.previous_expense_ledger_code|default:"none" }} →
+      {{ correction.expense_ledger_code|default:"none" }}.</p>
+    {% else %}
+    <p style="margin:0 0 6px;"><strong>{{ correction.previous_amount_cents|cents }} → {{ correction.amount_cents|cents }}</strong>
+      <span class="badge">revision {{ correction.previous_revision }} → {{ correction.revision }}</span>
+      <span class="muted">{{ correction.reviewed_on|date:"Y-m-d" }} by {{ correction.reviewer }}</span></p>
+    <p class="muted">Correction <code>{{ correction.correction_key }}</code> — journal entry
+      {{ correction.entry_id|default:"—" }}, bridge entry {{ correction.bridge_entry_id|default:"—" }}.</p>
+    <table>
+      <thead><tr><th>Corrected component</th><th>Amount</th></tr></thead>
+      <tbody>
+        {% for comp in correction.components %}
+        <tr><td>{{ comp.label }}</td><td>${{ comp.cents|cents }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p style="margin:0 0 6px;">Evidence reviewed against:
+      <strong>{{ correction.evidence_reference }}</strong>
+      <span class="muted">{{ correction.evidence_note }}</span></p>
+    {% endif %}
+    <p style="margin:0;">Why: {{ correction.reason }}</p>
+  </div>
+  {% endfor %}
+  {% else %}
+  <p class="muted">No correction has been recorded against this source: what the batch reviewed is what
+  stands.</p>
+  {% endif %}
+
+  <div class="row">
+    {% if row.kind == "expense" %}
+    <a class="btn" href="{% url 'historical_expense_correction' account.pk row.item_id %}">
+      Correct this historical expense against the statement</a>
+    {% else %}
+    <a class="btn" href="{% url 'historical_backfill_correction' account.pk row.payment_id %}">
+      Correct this source against its evidence</a>
+    {% endif %}
+  </div>
+</div>
+{% endfor %}
+{% if has_expenses and has_receipts %}
+<p class="muted">Correcting a receipt source here never edits the original receipt or its accepted review,
+and never lets you name a journal line, a revision or the anchor: you state the corrected amount, its exact
+split, the bank evidence line and the reason, and the ledger derives the rest. A historical expense row is
+corrected through its own guided page: you state the corrected use, split and expense category, and the
+reviewed seam derives the rest while the verified anchor stays balanced.</p>
+{% elif has_expenses %}
+<p class="muted">These rows record what each reviewed batch actually posted: the event at its original date,
+its opening bridge at the anchor, and the durable item that links them. Correcting a historical expense
+changes only its use, exact split and expense category — never its funding account, date or gross — and
+nothing here edits a posted record: the original batch item, its accepted review and its original posting
+stay unchanged beside every recorded correction.</p>
+{% else %}
+<p class="muted">Correcting a source here never edits the original receipt or its accepted review, and never
+lets you name a journal line, a revision or the anchor: you state the corrected amount, its exact split, the
+bank evidence line and the reason, and the ledger derives the rest.</p>
+{% endif %}
+{% else %}
+<p class="muted">No confirmed backfill batch has recorded a source for this account yet, so there is no
+backfilled history to correct. Nothing was recorded.</p>
+{% endif %}
+{% endblock %}

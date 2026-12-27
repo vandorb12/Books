@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Prepare Books · Private installation</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.55 system-ui;margin:0;color:#1a3046;background:#f0f5f8;overflow-wrap:break-word}
+main{max-width:760px;margin:2rem auto;padding:0 18px 3rem}h1{font-size:clamp(29px,5vw,42px);letter-spacing:-.04em;line-height:1.1;margin:.6rem 0}
+h2{font-size:19px;margin:0 0 .7rem}section{background:white;border:1px solid #d4e0e8;padding:22px;margin:18px 0;border-radius:16px}
+label{display:block;font-weight:650;margin:16px 0 4px}small{color:#405e75;display:block;overflow-wrap:break-word}b{color:#104d76}
+input,select{border:1px solid #7d98ae;background:white;width:100%;max-width:100%;min-width:0;padding:10px;color:inherit;border-radius:7px;font:inherit}
+button,a{font:inherit;font-weight:600;color:white;background:#075c9c;padding:11px 18px;border:0;border-radius:8px;cursor:pointer;text-decoration:none;display:inline-block;max-width:100%}
+button:disabled{opacity:.55}#output{border:2px solid #17705d}code{font:600 17px monospace;overflow-wrap:anywhere;word-break:break-word;background:#e6f5ed;display:block;padding:15px;user-select:all}
+code.cmd{display:inline;font:600 14px/1.45 monospace;padding:2px 6px;white-space:normal}
+li{margin:.6rem 0;overflow-wrap:break-word}#state{color:#8a3019}summary{cursor:pointer;overflow-wrap:break-word}details{overflow-wrap:break-word}
+.checkrow{display:flex;gap:10px;align-items:flex-start;margin:16px 0 4px}
+.checkrow input{width:auto;max-width:none;min-width:0;margin:4px 0 0}
+.checkrow label{margin:0}
+#trust{background:white;border:1px dashed #7d98ae;padding:14px 22px;margin:18px 0;border-radius:16px}
+#trust[open]{border-style:solid;padding:22px}
+#trust summary{font-size:17px}
+#trust h3{font-size:16.5px;margin:1.2rem 0 .2rem;color:#104d76}
+#truststate{margin:14px 0 0;color:#8a3019}
+#truststate.ok{color:#0f5c46;background:#e6f5ed;border:1px solid #17705d;padding:12px 14px;border-radius:9px}
+a.inline{color:#075c9c;background:none;padding:0;font-weight:650;text-decoration:underline}
+</style>
+<main>
+<b>BOOKS &nbsp; / &nbsp; PRIVATE SERVER &nbsp; / &nbsp; PREVIEW</b>
+<h1>Prepare a fresh book</h1>
+<p>Create a private installer for a new Ubuntu __OS__ x86-64 server. Your files stay on this computer. Use a new installer for each server.</p>
+<details><summary><b>What you need first</b></summary>
+<p>Use a private LAN or VPN and persistent local storage. Keep Books off the public internet. This preview is for new test installations only.</p>
+<p>Built-in HTTPS needs access to the server console to verify its certificate. If you already run an HTTPS proxy, you can use its certificate and restrict port 8080 to that proxy.</p></details>
+<section>
+<h2>1 &nbsp; Choose the destination</h2>
+<label for="target">Installation type</label>
+<select id="target">__LXC_OPTION__<option value="deb">Ubuntu __OS__ · Fresh server package</option></select>
+<small>This kit is built for Ubuntu __OS__ amd64 only. The installer checks the guest release and stops on any other one.</small>
+<label for="payload" id="pick">Choose Books-LXC.payload from the extracted kit</label>
+<input type="file" id="payload" accept=".payload">
+<small>The file stays on this computer. The builder checks its fingerprint.</small>
+<label for="mode">How Books is served</label>
+<select id="mode">
+<option value="builtin" selected>Built-in HTTPS on the guest (default)</option>
+<option value="proxy">Existing private reverse proxy</option>
+</select>
+<small id="builtinTip">Use the private IP address with built-in HTTPS. No hostname or proxy is needed.</small>
+<div id="optionalName">
+<label for="privateName">Private DNS name (optional)</label>
+<input id="privateName" placeholder="books.home.arpa" autocomplete="off">
+<small>Use a name you control. Pair by IP first. Books shows the DNS records to add and keeps the IP link available.</small>
+</div>
+<div id="proxyfields" hidden>
+<label for="host">Private Books hostname</label><input id="host" placeholder="books.example.internal" autocomplete="off">
+<small>Use the name on your proxy’s HTTPS certificate, without a path or port.</small>
+<label for="proxy">Trusted proxy IPv4 address</label><input id="proxy" placeholder="192.168.1.20" autocomplete="off">
+<small>The address the guest sees requests coming from. Use 127.0.0.1 only for a proxy inside this guest. Manage IPv6 access at the proxy.</small>
+</div>
+<details id="advanced"><summary><b>Advanced (built-in HTTPS)</b></summary>
+<label for="policy">Network administration</label>
+<select id="policy"><option value="personal" selected>Personal (default)</option><option value="managed">Managed</option></select>
+<small>Choose Personal for your own server or Managed for an operator-run server. Personal allows browser decisions after sign-in. Managed leaves network decisions to the server operator.</small>
+<div class="checkrow"><input type="checkbox" id="ipv6" checked><label for="ipv6">Allow IPv6 connections to the built-in HTTPS listener</label></div>
+<small>On by default. Turn it off to serve only approved IPv4 addresses; Books then stops requesting IPv6 certificate coverage. Ubuntu's own network configuration is left alone.</small>
+</details>
+<p><button type="button" id="prepare">Prepare installer</button></p>
+<div role="status" id="state"></div>
+</section>
+<details id="trust">
+<summary><b>Trust this device</b> &nbsp;·&nbsp; check the server's certificate before you pair</summary>
+<p>Already have Books? Use this guide on each new device. Skip installer preparation and sign in with your existing login after verification.</p>
+<p>Anyone with the root's private key can make a browser trust certificates for other sites too. Only trust a root that you have checked against your own server console.</p>
+<h3>1 &nbsp; Get the public certificate</h3>
+<p>At the trusted server console run</p>
+<code class="cmd">sudo /usr/bin/python3 -I -B -S /opt/books/server.py network-root</code>
+<p>Save only the certificate, including the BEGIN CERTIFICATE and END CERTIFICATE lines, as <b>books-root.crt</b>. Copy the <b>Public root fingerprint</b> separately from the console.</p>
+<h3>2 &nbsp; Check the file against that fingerprint</h3>
+<label for="crt">Certificate file (.crt, up to 32 KiB)</label>
+<input type="file" id="crt" accept=".crt">
+<label for="fprint">Public root fingerprint from the server console</label>
+<input id="fprint" placeholder="64 hex digits; colons are fine" autocomplete="off" autocapitalize="off" spellcheck="false">
+<p><button type="button" id="check">Check this certificate</button></p>
+<div role="status" id="truststate"></div>
+<small>The comparison runs on this device. The file stays here.</small>
+<h3>3 &nbsp; Install only after a match</h3>
+<p>On Windows, open <b>certmgr.msc</b> for your current user. Under Trusted Root Certification Authorities, right-click Certificates and choose All Tasks → Import. Select the file you checked.</p>
+<p>On macOS, use Keychain Access to add the file to your login keychain and review SSL trust settings. On other devices use the trusted authority settings for your device or browser. Follow your administrator's rules on managed devices.</p>
+<p>Open the printed HTTPS link. If you see a warning, stop and verify the address, clock and certificate before signing in or entering a code. Never bypass a browser warning.</p>
+<h3>4 &nbsp; Remove trust when you stop using Books</h3>
+<p>Return to the same certificate store. Identify the root by its recorded fingerprint and remove only that entry. Check any separate browser store too. Restart the browser.</p>
+</details>
+<section hidden id="output">
+<h2>2 &nbsp; Save this one-time installation code</h2>
+<p>Save this code in your password manager before closing the page. Anyone with the code and server access could claim this book. If an existing book is missing, stop and check its storage.</p>
+<code id="code"></code>
+<p><a id="save">Download installer</a></p>
+<h2>3 &nbsp; Start the server</h2>
+<ol id="steps">
+<li id="destination"></li>
+<li class="builtin"><b>Find your address.</b> Apply Ubuntu updates. Use a DHCP reservation or static address to keep the link stable. In the server console, run <code class="cmd">sudo journalctl -u books -e</code> and find the latest HTTPS link and public root SHA-256 fingerprint. If the server is waiting for an address, it will retry. Several networks may need an operator to choose one.</li>
+<li class="builtin"><b>Get the public certificate.</b> Run this on the server and save just the certificate, including its BEGIN and END lines, as books-root.crt on your device. Then <a class="inline" href="#trust">Trust this device</a> can check that file for you.
+<code class="cmd">sudo /usr/bin/python3 -I -B -S /opt/books/server.py network-root</code></li>
+<li class="builtin"><b>Verify before trusting.</b> Open the certificate details and compare its SHA-256 fingerprint with the server’s <b>Public root fingerprint</b>. Stop if they differ. <a class="inline" href="#trust">Trust this device</a> does the same comparison locally and only reports whether the fingerprint matched.
+<details><summary>Check with OpenSSL</summary><code class="cmd">openssl x509 -in books-root.crt -outform DER | sha256sum</code></details></li>
+<li class="builtin"><b>Connect.</b> Install the verified root on each device that needs access; <a class="inline" href="#trust">Trust this device</a> lists the trust stores and how to remove the root again. Open the printed HTTPS link. If the browser warns you, stop and recheck the address and certificate. Never bypass a browser warning.</li>
+<li class="builtin"><b>Claim your book.</b> Enter the code, business name and new password. Sign in as <b>owner</b> to see your empty Overview.</li>
+<li class="proxy" hidden>In your reverse proxy, route the hostname above to the guest using HTTP port 8080. Preserve Host, overwrite X-Forwarded-Proto with https and restrict access to LAN or VPN. Apply Ubuntu updates before onboarding.</li>
+<li class="proxy" hidden>Visit <b id="address"></b> with a trusted certificate. Enter the code, business name and your new password. Sign in as <b>owner</b>. You should see an empty Overview.</li>
+<li>Check More → Business. Set up clients, services and engagements. Verify backups and restore before using real data. Keep your installer private and never deploy a second copy with the same code.</li>
+</ol>
+</section>
+</main>
+<script>
+const byId=id=>document.getElementById(id);
+const encoder=new TextEncoder();
+const bytes=s=>encoder.encode(s);
+const hex=a=>Array.from(new Uint8Array(a),n=>n.toString(16).padStart(2,'0')).join('');
+const sha=async data=>hex(await crypto.subtle.digest('SHA-256',data));
+const files=__FORMATS__;
+let download,generation=0;
+function reset(){
+ generation++;
+ if(download) URL.revokeObjectURL(download);
+ download=null;
+ byId('output').hidden=true;
+ byId('code').textContent='';
+ byId('state').textContent='';
+ byId('pick').textContent='Choose '+files[byId('target').value][0]+' from the extracted kit';
+ const builtin=byId('mode').value==='builtin';
+ byId('proxyfields').hidden=builtin;
+ byId('builtinTip').hidden=byId('optionalName').hidden=!builtin;
+ byId('advanced').hidden=!builtin;
+ byId('trust').hidden=!builtin;
+ if(!builtin){trustReset();byId('trust').open=false}
+ for(const li of document.querySelectorAll('#steps li'))
+  li.hidden=li.classList.contains('builtin')?!builtin:li.classList.contains('proxy')?builtin:false;
+}
+for(const id of ['privateName','host','proxy','payload','target','mode','policy','ipv6'])byId(id).addEventListener('input',reset);
+// Guided trust (DEC-NET-002): a local fingerprint check only. Nothing is logged, stored, sent,
+// downloaded or installed, and a match is never presented as proof a certificate is valid.
+let trustgen=0;
+for(const link of document.querySelectorAll('a[href="#trust"]')){
+ link.addEventListener('click',()=>{byId('trust').open=true});
+}
+function trustClear(){
+ trustgen++;
+ const state=byId('truststate');
+ state.textContent='';
+ state.className='';
+}
+function trustReset(){
+ trustClear();
+ byId('crt').value='';
+ byId('fprint').value='';
+}
+for(const id of ['crt','fprint'])byId(id).addEventListener('input',trustClear);
+function pemToDer(text){
+ if(/-----BEGIN[^-]*PRIVATE KEY-----/.test(text))throw Error('That file holds a private key. Books only shows the public root certificate.');
+ const blocks=text.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g);
+ if(!blocks)throw Error('Choose the books-root.crt file holding just the public root certificate, including its BEGIN and END lines.');
+ if(blocks.length>1)throw Error('That file holds more than one certificate. Use the single public root the server console prints.');
+ const single=text.trim().match(/^-----BEGIN CERTIFICATE-----\s+([A-Za-z0-9+/=\s]+)\s+-----END CERTIFICATE-----$/);
+ if(!single)throw Error('Use just one certificate, including its BEGIN and END lines. Remove all other text.');
+ const body=single[1].replace(/\s+/g,'');
+ if(!/^[A-Za-z0-9+/]+={0,2}$/.test(body))throw Error('The certificate text is not readable as PEM. Export it again from the server console.');
+ let der;
+ try{der=Uint8Array.from(atob(body),c=>c.charCodeAt(0))}
+ catch(err){throw Error('The certificate text is not readable as PEM. Export it again from the server console.')}
+ if(!der.length)throw Error('The certificate block is empty. Export it again from the server console.');
+ return der;
+}
+function consoleFingerprint(text){
+ const typed=text.trim().toLowerCase();
+ return /^(?:[0-9a-f]{64}|(?:[0-9a-f]{2}:){31}[0-9a-f]{2})$/.test(typed)?typed.replaceAll(':',''):null;
+}
+byId('check').onclick=async()=>{
+ const started=++trustgen,state=byId('truststate');
+ state.textContent='';
+ state.className='';
+ try{
+  if(!crypto.subtle)throw Error('Open this local file in a current Chrome or Edge browser.');
+  const file=byId('crt').files[0];
+  if(!file)throw Error('Choose the books-root.crt file you saved from the server console first.');
+  if(!/\.crt$/i.test(file.name))throw Error('Choose the public certificate saved as a .crt file.');
+  if(file.size>32768)throw Error('That file is larger than 32 KiB. The public root the server prints is far smaller, so check you chose the right file.');
+  const wanted=consoleFingerprint(byId('fprint').value);
+  if(!wanted)throw Error('Type the 64 hexadecimal digits of the Public root fingerprint exactly as the server console prints them. Colons are fine.');
+  const der=pemToDer(await file.text());
+  if(started!==trustgen)return;
+  const digest=await sha(der);
+  if(started!==trustgen)return;
+  if(digest!==wanted)
+   state.textContent='Fingerprints do not match. Do not install this certificate and do not pair this device. Re-enter the fingerprint from the server console, or export the certificate again from the server, then check again.';
+  else{
+   state.className='ok';
+   state.textContent='Fingerprint matched. This does not show the certificate is valid or current, and nothing was installed. Continue to step 3.';
+  }
+ }catch(err){if(started===trustgen){state.textContent=err.message;state.className=''}}
+};
+reset();
+function header(name,{mode:perm='0000644',type='0',size=0}={}){
+ if(name.length>99||size>512*1024)throw Error('Installer package member unusable');
+ const tar=new Uint8Array(512);
+ const put=(offset,s)=>tar.set(bytes(s),offset);
+ put(0,name);
+ put(100,perm);put(108,'0000000');put(116,'0000000');
+ put(124,size.toString(8).padStart(11,'0'));put(136,'0000000000');
+ put(148,'        ');put(156,type);put(257,'ustar');put(263,'00');
+ const sum=tar.reduce((s,b)=>s+b,0);
+ put(148,sum.toString(8).padStart(6,'0')+'\0 ');
+ if(parseInt(String.fromCharCode(tar[148],tar[149],tar[150],tar[151],tar[152],tar[153]),8)!==sum
+  ||tar[154]!==0||tar[155]!==32)throw Error('Installer package header checksum failed');
+ return tar;
+}
+function fileMember(name,data,perm='0000644'){
+ const block=new Uint8Array(512+512*Math.ceil(data.length/512));
+ block.set(header(name,{mode:perm,type:'0',size:data.length}),0);
+ block.set(data,512);
+ return block;
+}
+const dirMember=(name,perm)=>header(name+'/',{mode:perm,type:'5'});
+function member(name,blob){
+ const header=(name+'/').padEnd(16)+'0'.padEnd(12)+'0'.padEnd(6)+'0'.padEnd(6)+'100644'.padEnd(8)+String(blob.size).padEnd(10)+String.fromCharCode(96,10);
+ return new Blob([header,blob,blob.size%2?'\n':'']);
+}
+byId('prepare').onclick=async()=>{
+ reset();
+ const started=generation;
+ const serve=byId('mode').value,choice=byId('target').value,source=byId('payload').files[0];
+ const host=byId('host').value.trim().toLowerCase(),proxy=byId('proxy').value.trim();
+ const dns=byId('privateName').value.trim().toLowerCase();
+ const ipv6=byId('ipv6').checked,policy=byId('policy').value;
+ const form=document.querySelectorAll('input,select,button');
+ form.forEach(el=>el.disabled=true);
+ try{
+ if(serve==='proxy'){
+  if(host.length>253||!host.includes('.')||!host.split('.').every(l=>/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(l)))throw Error('Enter a private DNS hostname.');
+  const octets=proxy.split('.');
+  if(octets.length!==4||!octets.every(x=>/^(0|[1-9][0-9]{0,2})$/.test(x)&&Number(x)<256)||Number(octets[0])<1||Number(octets[0])>=224)throw Error('Enter a single proxy IPv4 address.');
+ }
+ if(serve==='builtin' && dns && (dns.length>253 || !dns.includes('.') || /^[0-9.]+$/.test(dns)
+    || dns.endsWith('.localhost') || !dns.split('.').every(l=>/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(l))))throw Error('Enter a private DNS hostname or leave it blank.');
+ if(!files[choice])throw Error('This kit builds no installer for that installation type.');
+ if(!source)throw Error('Choose '+files[choice][0]+' first.');
+ byId('state').textContent='Checking package…';
+ if(!window.CompressionStream||!crypto.subtle)throw Error('Open this local file in a current Chrome or Edge browser.');
+ if(await sha(await source.arrayBuffer())!==files[choice][1])throw Error('Wrong package or damaged download. Choose '+files[choice][0]+'.');
+ const code=hex(crypto.getRandomValues(new Uint8Array(20)));
+ const pairing=await sha(bytes(code));
+ const installation_id=hex(crypto.getRandomValues(new Uint8Array(16)));
+ const bootstrap=hex(crypto.getRandomValues(new Uint8Array(16)));
+ const profile=serve==='builtin'
+  ?{mode:'builtin',...(dns?{host:dns}:{}),ipv6,policy,pairing,installation_id,bootstrap,release:'__RELEASE__'}
+  :{mode:'proxy',host,proxy,pairing,installation_id,bootstrap,release:'__RELEASE__'};
+ byId('state').textContent='Preparing your private installer. Keep this window open…';
+ const prefix=new TransformStream({start(c){
+  if(serve==='builtin'){
+   c.enqueue(dirMember('var','0000755'));
+   c.enqueue(dirMember('var/lib','0000755'));
+   c.enqueue(dirMember('var/lib/books-network','0000700'));
+   c.enqueue(fileMember('var/lib/books-network/fresh',bytes(installation_id),'0000600'));
+  }
+  c.enqueue(dirMember('etc','0000755'));
+  c.enqueue(dirMember('etc/books','0000755'));
+  c.enqueue(fileMember('etc/books/installation.json',bytes(JSON.stringify(profile))));
+ }});
+ const body=await new Response(source.stream().pipeThrough(new DecompressionStream('gzip')).pipeThrough(prefix).pipeThrough(new CompressionStream('gzip'))).blob();
+ if(generation!==started||byId('mode').value!==serve||byId('target').value!==choice||byId('payload').files[0]!==source
+  ||byId('host').value.trim().toLowerCase()!==host||byId('proxy').value.trim()!==proxy
+  ||byId('ipv6').checked!==ipv6||byId('policy').value!==policy)
+  throw Error('The settings changed while the installer was being prepared. Nothing was saved.');
+ const lxc=choice==='lxc';
+ const result=lxc?body:new Blob([Uint8Array.from(atob('__CONTROL__'),c=>c.charCodeAt(0)),member('data.tar.gz',body)]);
+ // A fresh installation has a different root. Never carry over a previous match.
+ trustReset();
+ download=URL.createObjectURL(result);
+ byId('save').href=download;
+ byId('save').download=lxc?'ubuntu-__OS__-books_1.0-1_amd64.tar.gz':'books-preview___DEB_VERSION___amd64.deb';
+ byId('code').textContent=code;
+ byId('address').textContent='https://'+host+'/';
+ byId('destination').textContent=lxc?'In Proxmox, select storage with CT Templates enabled → CT Templates → Upload. Choose the downloaded tar.gz. Select Create CT and this template, keep Unprivileged enabled, set a strong guest password, configure private networking and start the guest.':'Use an Ubuntu package manager to install the downloaded .deb on the new Ubuntu __OS__ machine. The system service starts automatically.';
+ byId('state').textContent='';
+ byId('output').hidden=false;
+ byId('output').scrollIntoView();
+ }catch(err){byId('state').textContent=err.message}
+ finally{form.forEach(el=>el.disabled=false)}
+};
+</script>
+</html>

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Statement import {{ import.pk }}{% endblock %}
+{% block content %}
+<h1>Statement import: {{ import.original_filename }}</h1>
+
+<div class="card">
+  <table>
+    <tr><th>Account</th><td>{{ account.name }} ({{ balance_noun }})</td></tr>
+    <tr><th>Mapping version</th><td>#{{ import.profile.pk }} · fingerprint {{ import.profile.mapping_hash|slice:":12" }}…</td></tr>
+    <tr><th>Preserved bytes</th><td>{{ import.byte_length }} bytes · sha256 {{ import.file_sha256|slice:":16" }}…</td></tr>
+    <tr><th>Staged by</th><td>{{ import.actor }} on {{ import.created_at|date:"Y-m-d H:i" }}</td></tr>
+    <tr><th>Request id</th><td>{{ import.request_id }}</td></tr>
+  </table>
+  <p><a class="btn" href="{% url 'statement_import_download' import.pk %}">Download exact original</a> <a class="btn secondary" href="{% url 'statement_register_review' import.pk %}">Review these rows against the register</a></p>
+  <p class="help">The original is served only to a signed-in user, byte for byte, from protected storage. Reviewing the register reads only: it shows what each staged row counts as and what stays in Needs Review.</p>
+</div>
+
+<div class="card">
+  <h2>Mapping this file was parsed with</h2>
+  <table>
+    {% for key, value in mapping_rows %}
+    <tr><th>{{ key }}</th><td>{{ value }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+{% if import.file_errors %}
+<div class="caution">
+  <strong>File-level errors — this file is recorded evidence, not statement coverage:</strong>
+  <ul>{% for err in import.file_errors %}<li>{{ err }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Rows ({{ total_rows }} total{% if truncated %}, showing the first {{ rows|length }}{% endif %})</h2>
+  <p class="help">Shown rows: {{ shown_valid }} valid, {{ shown_error }} with errors. Shown net change: ${{ shown_delta }} ({{ balance_noun }}). A row with errors is kept for explanation and is never treated as ready activity.</p>
+  <table>
+    <tr><th>#</th><th>File lines</th><th>Raw fields</th><th>Date</th><th>Amount</th><th>Errors</th></tr>
+    {% for row in rows %}
+    <tr>
+      <td>{{ row.ordinal }}</td>
+      <td>{{ row.line_start }}{% if row.line_end != row.line_start %}–{{ row.line_end }}{% endif %}</td>
+      <td>{{ row.raw }}</td>
+      <td>{{ row.date|default:"—" }}</td>
+      <td>{% if row.amount is not None %}${{ row.amount }}{% else %}—{% endif %}</td>
+      <td>{% if row.errors %}<ul>{% for err in row.errors %}<li>{{ err }}</li>{% endfor %}</ul>{% else %}—{% endif %}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="6">This file produced no data rows.</td></tr>
+    {% endfor %}
+  </table>
+  <p><a href="{% url 'statement_import_list' %}">All statement imports</a> · <a href="{% url 'statement_import_stage' %}">Stage another file</a></p>
+</div>
+{% endblock %}

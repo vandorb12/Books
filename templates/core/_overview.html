@@ -1,0 +1,72 @@
+<style>
+  .jump { display:flex; flex-wrap:wrap; gap:6px }
+  .jump a { color:var(--accent); margin:0; border:1px solid var(--line); background:white;
+            padding:6px 10px; border-radius:8px; font-size:14px }
+  .jump strong { margin-left:3px }
+  .task-list { padding:0; overflow:hidden }
+  .task-list > p { padding:0 16px }
+  .task-list > summary, .task-more summary { cursor:pointer; padding:12px 16px; color:var(--accent) }
+  .task { padding:14px 16px; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:center }
+  .task.attention { box-shadow:inset 4px 0 var(--accent) }
+  .task .btn { font-size:13px }
+  .task + .task { border-top:1px solid var(--line) }
+  .task a { font-weight:600; color:var(--accent) }
+  .task details { font-size:14px; margin-top:4px }
+  .task summary { cursor:pointer; color:var(--muted) }
+  .task > div { overflow-wrap:anywhere }
+</style>
+{% for heading, items in groups %}
+<h2 id="{{ heading|lower }}">{{ heading }} <span class="badge">{% if heading in unavailable %}Unavailable{% else %}{{ items.paginator.count }}{% endif %}</span></h2>
+<div class="card task-list">
+  {% if heading in unavailable %}
+  <p role="alert">Couldn’t check this section at {{ checked|date:"g:i a" }} Pacific.
+    <a href="{% url 'home' %}#{{ heading|lower }}">Retry</a></p>
+  {% else %}
+  {% for item in items %}
+  {% if forloop.counter == 4 and items.number == 1 %}<details class="task-more"><summary>Show {{ items|length|add:"-3" }} more in {{ heading|lower }}</summary>{% endif %}
+  <div id="task-{{ heading|lower }}-{{ forloop.counter }}" class="task{% if item.emphasis %} attention{% endif %}">
+    <div id="label-{{ heading|lower }}-{{ forloop.counter }}">
+      <a href="{{ item.url }}{% if item.kind == 'draft' %}?via=overview{% endif %}">{{ item.title }}</a>
+      <div>{{ item.detail }}</div>
+      {% if item.followup_due %}<strong>Follow-up · still waiting for your hours</strong>
+      {% elif item.followup_at %}<div class="help">If still open, check again {{ item.followup_at|date:"D, M j, g:i a" }} Pacific.</div>{% endif %}
+      {% if item.lines %}<details><summary>View weeks ({{ item.lines|length }})</summary>
+        {% for line in item.lines %}<div>{{ line }}</div>{% endfor %}
+      </details>{% endif %}
+      {% if item.kind == "bill" %}<a href="{% url 'invoice_draft_create' %}">Start an invoice</a>{% endif %}
+    </div>
+    <form aria-labelledby="label-{{ heading|lower }}-{{ forloop.counter }}" method="post" action="{% url 'change_reminder' %}">
+      {% csrf_token %}
+      <input type="hidden" name="section" value="{{ heading }}">
+      <input type="hidden" name="page" value="{{ items.number }}">
+      <input type="hidden" name="token" value="{{ item.token }}">
+      {% if item.quiet_until %}
+        <span class="muted">Quiet until {{ item.quiet_until|date:"M j, g:i a" }} Pacific</span>
+        <button class="btn secondary">Undo snooze</button>
+      {% else %}
+        <button class="btn secondary">Snooze until tomorrow at 9 a.m.</button>
+      {% endif %}
+    </form>
+  </div>
+  {% if forloop.last and forloop.counter > 3 and items.number == 1 %}</details>{% endif %}
+  {% empty %}<p class="muted">Nothing waiting here.</p>{% endfor %}
+  {% if items.has_other_pages %}
+    <p>
+      {% if items.has_previous %}<a href="?{{ heading }}={{ items.previous_page_number }}#{{ heading|lower }}">Previous</a>{% endif %}
+      {{ items.start_index }}–{{ items.end_index }} of {{ items.paginator.count }}
+      {% if items.has_next %}<a href="?{{ heading }}={{ items.next_page_number }}#{{ heading|lower }}">Next</a>{% endif %}
+    </p>
+  {% endif %}
+  {% endif %}
+</div>
+{% endfor %}
+<p class="help">Reminders stay inside Books. Times are Pacific. Snoozing keeps the work visible.
+  <a href="{% url 'reminder_preferences' %}">Reminder preferences</a><br>
+  {% if scan_failed %}<strong>The last scan failed.</strong> {% endif %}
+  {% if last_scan %}Last successful scan {{ last_scan|date:"M j, Y, g:i a" }}.
+    {% if stale %}<strong>Scan overdue.</strong>{% endif %}
+  {% else %}The background scan hasn’t run yet.{% endif %}
+  Overview checks your records on every visit.
+  {% if next_check %}<br>Next scheduled confirmation {{ next_check|date:"D, M j, g:i a" }} Pacific.{% endif %}
+</p>
+<h2>Setup and records</h2>

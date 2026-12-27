@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+{% load money tz %}
+{% block title %}Purchase{% endblock %}
+{% block content %}
+<h1>Purchase — {{ purchase.client.name }}</h1>
+<div class="card">
+  <p>
+    <strong>Date:</strong> {{ purchase.purchase_date|date:"Y-m-d" }}<br>
+    <strong>Vendor:</strong> {{ purchase.vendor|default:"—" }}<br>
+    <strong>Description:</strong> {{ purchase.description }}<br>
+    <strong>Amount:</strong> ${{ purchase.amount_cents|cents }}<br>
+    <strong>Purpose:</strong> {{ purchase.business_purpose|default:"—" }}<br>
+    <strong>Payment hint:</strong> {{ purchase.payment_source_hint|default:"—" }}<br>
+    {% if purchase.engagement %}<strong>Engagement:</strong> {{ purchase.engagement.description }}<br>{% endif %}
+    <strong>Status:</strong> <span class="badge">{{ purchase.billing_status }}</span>
+  </p>
+</div>
+
+{% if billing_blocker %}
+<div class="caution">
+  <strong>Blocked from client billing.</strong> {{ billing_blocker }}
+  Nothing on this page changes the books: this purchase, its linked expense capture, its
+  review, its refunds and any invoice it already stands on are left exactly as recorded.
+</div>
+{% endif %}
+
+<h2>Receipt</h2>
+{% if receipt %}
+  <div class="card">
+    <p>
+      <strong>File:</strong> {{ receipt.filename }}<br>
+      <strong>Type:</strong> {{ receipt.content_type }}<br>
+      <strong>Size:</strong> {{ receipt.byte_length }} bytes<br>
+      <strong>SHA-256:</strong> <code>{{ receipt.sha256_hex }}</code><br>
+      <strong>Hash check:</strong>
+        {% if hash_ok %}<span class="badge">✓ matches stored bytes</span>
+        {% else %}<span class="badge off">✗ mismatch or file missing</span>{% endif %}<br>
+      <strong>Uploaded:</strong> {{ receipt.uploaded_at|localtime|date:"Y-m-d H:i" }}
+    </p>
+    <div class="row">
+      <a class="btn" href="{% url 'receipt_download' receipt.pk %}">Download receipt</a>
+      <form method="post" action="{% url 'purchase_upload_receipt' purchase.pk %}" enctype="multipart/form-data" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        {% csrf_token %}
+        <input type="file" name="receipt_file" accept="application/pdf,image/jpeg,image/png" required>
+        <button type="submit" class="btn secondary" onclick="return confirm('Replace the existing receipt?')">Replace receipt</button>
+      </form>
+    </div>
+  </div>
+{% else %}
+  <div class="card">
+    <p class="muted">
+      No receipt yet. A missing receipt stays visible on the Bill.com submission
+      checklist and is never fabricated.
+    </p>
+    <form method="post" action="{% url 'purchase_upload_receipt' purchase.pk %}" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="file" name="receipt_file" accept="application/pdf,image/jpeg,image/png" required>
+      <p class="help">PDF, JPEG, or PNG. Max 10 MB. Stored outside Git; only you can download it after signing in.</p>
+      <button type="submit" class="btn">Upload receipt</button>
+    </form>
+  </div>
+{% endif %}
+
+{% if corrections %}
+<h2>Correction history (R5)</h2>
+<table>
+  <thead><tr><th>When</th><th>From</th><th>To</th><th>Reason</th><th>Actor</th></tr></thead>
+  <tbody>
+    {% for c in corrections %}
+    <tr>
+      <td>{{ c.created_at|localtime|date:"Y-m-d H:i" }}</td>
+      <td>${{ c.previous_amount_cents|cents }}</td>
+      <td>${{ c.new_amount_cents|cents }}</td>
+      <td>{{ c.reason }}</td>
+      <td>{{ c.actor }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if receipt_history|length > 1 %}
+<h2>Receipt revisions</h2>
+<table>
+  <thead><tr><th>Uploaded</th><th>File</th><th>Size</th><th>Status</th></tr></thead>
+  <tbody>
+    {% for r in receipt_history %}
+    <tr>
+      <td>{{ r.uploaded_at|localtime|date:"Y-m-d H:i" }}</td>
+      <td>{{ r.filename }}</td>
+      <td>{{ r.byte_length }} bytes</td>
+      <td>{% if r.is_current %}<span class="badge">current</span>{% else %}<span class="muted">superseded</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<h2>Billing status</h2>
+{% if allocations %}
+  <ul>
+    {% for a in allocations %}
+    <li>
+      {{ a.invoice.client.name }} — invoice #{{ a.invoice.pk }}
+      ({{ a.invoice.get_status_display }}) —
+      billed ${{ a.amount_cents_snapshot|cents }}
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="muted">The billed amount is preserved at reservation. Correcting this source later is a linked action, not a silent edit.</p>
+{% else %}
+  <p class="muted">Not reserved by any invoice yet.</p>
+{% endif %}
+
+<h2>Reimbursement recovery</h2>
+<p>
+  <strong>State:</strong> <span class="badge{% if recovery.state == 'needs_review' %} off{% endif %}">{{ recovery.label }}</span><br>
+  <strong>Why:</strong> {{ recovery.reason }}<br>
+  <strong>Billed:</strong> ${{ recovery.billed_cents|cents }} ·
+  <strong>Recovered:</strong>
+  {% if recovery.recovered_cents is not None %}${{ recovery.recovered_cents|cents }}{% else %}—{% endif %}
+</p>
+{% if recovery.invoice %}
+  <p>
+    <strong>Invoice:</strong>
+    {% if recovery.invoice.status == 'draft' %}
+      <a href="{% url 'invoice_draft_detail' recovery.invoice.pk %}">draft invoice #{{ recovery.invoice.pk }}</a>
+    {% else %}
+      <a href="{% url 'invoice_detail' recovery.invoice.pk %}">invoice #{{ recovery.invoice.pk }}</a>
+    {% endif %}
+  </p>
+{% endif %}
+<h2>Linked expense record</h2>
+{% if expense_capture %}
+  <p>
+    <a href="{% url 'expense_capture_detail' expense_capture.pk %}">Expense capture #{{ expense_capture.pk }}</a>
+    ({{ expense_capture.capture_date|date:"Y-m-d" }}, ${{ expense_capture.amount_cents|cents }} {{ expense_capture.currency }})
+    — <span class="badge{% if expense_capture.review_status == 'needs_review' %} off{% endif %}">{{ expense_capture.get_review_status_display }}</span>
+  </p>
+  {% if expense_review %}
+    <p class="muted">
+      Confirmed review: {{ expense_review.get_classification_display }} —
+      ${{ expense_review.business_cents|cents }} business / ${{ expense_review.personal_cents|cents }} personal,
+      paid from {{ expense_review.funding_account.name }}.
+      {% if expense_corrections %}
+        The newest of {{ expense_corrections|length }} recorded correction{{ expense_corrections|length|pluralize }} is the current basis.
+      {% endif %}
+    </p>
+  {% else %}
+    <p class="muted">
+      This capture has no confirmed review yet, so there is no reviewed split, refund
+      capacity or correction history to show — and no reviewed expense to block billing either.
+    </p>
+  {% endif %}
+
+  {% if expense_refund_state %}
+    {% if expense_refund_state.refunds %}
+    <table>
+      <thead><tr><th>Vendor refund received</th><th>Amount</th><th>Business</th><th>Personal</th><th>Landed in</th><th>Client billing</th><th>Why recorded</th></tr></thead>
+      <tbody>
+        {% for r in expense_refund_state.refunds %}
+        <tr>
+          <td>{{ r.received_on|date:"Y-m-d" }}</td>
+          <td>${{ r.amount_cents|cents }}</td>
+          <td>${{ r.business_cents|cents }}</td>
+          <td>${{ r.personal_cents|cents }}</td>
+          <td>{{ r.destination_account.name }}</td>
+          <td>{% if r.billing_review_required %}<span class="badge off">needs review</span>{% else %}<span class="muted">not affected</span>{% endif %}</td>
+          <td>{{ r.reason }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="muted">
+      ${{ expense_refund_state.refunded_cents.0|cents }} refunded against the current recorded
+      charge of ${{ expense_refund_state.amount_cents|cents }}; ${{ expense_refund_state.remaining.0|cents }}
+      is still unrefunded. A vendor refund is its own posted event and never re-posts this purchase.
+    </p>
+    {% else %}
+    <p class="muted">
+      No vendor refunds recorded against this expense. The current recorded charge is
+      ${{ expense_refund_state.amount_cents|cents }}
+      (${{ expense_refund_state.business_cents|cents }} business / ${{ expense_refund_state.personal_cents|cents }} personal).
+    </p>
+    {% endif %}
+  {% endif %}
+
+  {% if expense_corrections %}
+  <table>
+    <thead><tr><th>Effective</th><th>Use</th><th>Business</th><th>Personal</th><th>Paid from</th><th>Why</th><th>Recorded by</th></tr></thead>
+    <tbody>
+      {% for c in expense_corrections %}
+      <tr>
+        <td>{{ c.effective_date|date:"Y-m-d" }}</td>
+        <td>{{ c.get_classification_display }}</td>
+        <td>${{ c.business_cents|cents }}</td>
+        <td>${{ c.personal_cents|cents }}</td>
+        <td>{{ c.funding_account.name }}</td>
+        <td>{{ c.reason }}</td>
+        <td>{{ c.actor }} on {{ c.recorded_at|date:"Y-m-d H:i" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if issued_billing %}
+  <p class="muted">
+    {% for row in issued_billing %}
+      This purchase is covered by {{ row.label }}.
+      {% if row.invoice %}<a href="{% url 'invoice_detail' row.invoice.pk %}">Open that invoice</a>.{% endif %}
+    {% endfor %}
+    Issued billing is never re-opened or silently adjusted by a later refund or correction on
+    the linked expense; a refund that touches it stays a review item on its own recorded row.
+  </p>
+  {% endif %}
+
+  {% if expense_billing_review %}
+  <div class="caution">
+    A recorded vendor refund on this expense touches client billing the accepted rules do not
+    resolve, so it is marked as a review item. The refund stands exactly as recorded, the
+    invoice and its rendered PDF are unchanged, and the client side is decided on that
+    invoice's payment page — never by adjusting this expense or this purchase.
+  </div>
+  {% endif %}
+{% else %}
+  <p class="muted">
+    This purchase has no linked expense capture, so there is nothing on the expense side to
+    show. It keeps the billing behaviour its own records support.
+  </p>
+{% endif %}
+
+<p><a href="{% url 'purchase_list' %}">← Back to purchases</a></p>
+{% endblock %}

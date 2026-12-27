@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% load money tz %}
+{% block title %}Invoice {{ invoice.number|default:invoice.pk }}{% endblock %}
+{% block content %}
+<h1>Invoice {% if invoice.number %}{{ invoice.number }}{% else %}#{{ invoice.pk }}{% endif %}</h1>
+<p class="meta">
+  Status: <strong>{{ invoice.status|upper }}</strong> |
+  Client: {{ invoice.client.name }} |
+  {% if invoice.issue_date %}Issued: {{ invoice.issue_date }} | {% endif %}
+  {% if invoice.due_date %}Due: {{ invoice.due_date }} | {% endif %}
+</p>
+
+{% if invoice.submission_date %}
+<div class="alert alert-success">
+  <strong>Submitted:</strong> {{ invoice.submission_date|localtime }}
+  {% if invoice.submission_reference %} (Ref: {{ invoice.submission_reference }}){% endif %}
+  — PDF v{{ invoice.submitted_pdf_version }}
+</div>
+{% endif %}
+
+<h3>Amounts (frozen)</h3>
+<table class="table">
+  <tr><td>Service</td><td class="right">${{ service_cents|div100 }}</td></tr>
+  <tr><td>Reimbursements</td><td class="right">${{ reimbursements_cents|div100 }}</td></tr>
+  <tr><td><strong>Total</strong></td><td class="right"><strong>${{ total_cents|div100 }}</strong></td></tr>
+</table>
+
+{% if pdf_versions %}
+<h3>PDF Versions</h3>
+<p>Download the invoice alone, or include the current receipts for its billed purchases. The combined file adds a checklist showing any missing receipts. Later receipt changes affect the combined download; the issued invoice stays unchanged.</p>
+<table class="table">
+  <thead><tr><th>Version</th><th>Date</th><th>SHA-256</th><th>Size</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+    {% for pdf in pdf_versions %}
+    <tr>
+      <td>v{{ pdf.version }}</td>
+      <td>{{ pdf.created_at|localtime|date:"Y-m-d H:i" }}</td>
+      <td><code>{{ pdf.sha256_hex|slice:":16" }}…</code></td>
+      <td>{{ pdf.byte_length }} B</td>
+      <td>{% if pdf.is_current %}<strong>Current</strong>{% else %}Superseded{% endif %}</td>
+      <td><a href="{% url 'invoice_pdf_download' invoice.pk %}?version={{ pdf.version }}">Download invoice only</a><br>
+      <a href="{% url 'invoice_receipts_download' invoice.pk %}?version={{ pdf.version }}">Download invoice with receipts</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if work_links %}
+<h3>Service weeks</h3>
+<p>These are the hours recorded on this invoice. Open work week shows the current work record; earlier invoice versions keep their original hours.</p>
+<table class="table">
+  <thead><tr><th>Week</th><th>Hours</th><th>Source</th></tr></thead>
+  <tbody>
+    {% for link in work_links %}
+    <tr>
+      <td>{{ link.start }} to {{ link.end }}</td>
+      <td>{{ link.hours }}</td>
+      <td>{% if link.url %}<a href="{{ link.url }}">Open work week</a>{% else %}Source unavailable{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if invoice.status == "finalized" %}
+<h3>Actions</h3>
+<p><a class="btn" href="{% url 'invoice_revision_edit' invoice.pk %}">Correct invoice</a>
+<a class="btn secondary" href="{% url 'invoice_void' invoice.pk %}">Void invoice</a></p>
+<form method="post" action="{% url 'invoice_mark_submitted' invoice.pk %}" style="display:inline;">
+  {% csrf_token %}
+  <input type="text" name="submission_reference" placeholder="Bill.com reference (optional)" style="margin-right:8px;">
+  <button type="submit" class="btn">Mark as Submitted</button>
+</form>
+{% endif %}
+
+{% if invoice.retracted_at %}
+<p>External retraction recorded: {{ invoice.retracted_at|localtime }}. {{ invoice.retraction_reference }}
+{% if retraction_evidence_invalid %}<strong> (this evidence is out of order and needs repair)</strong> <a class="btn secondary" href="{% url 'invoice_retract_repair' invoice.pk %}">Repair evidence</a>{% endif %}</p>
+{% endif %}
+{% if retraction_repairs %}
+<fieldset><legend>Retraction repair history (read-only)</legend>
+<ul>
+{% for r in retraction_repairs %}
+<li>{{ r.created_at|localtime }} &mdash; {{ r.actor }}: retraction {{ r.original_retracted_at|localtime }}{% if r.original_reference %} ({{ r.original_reference }}){% endif %} corrected to {{ r.corrected_retracted_at|localtime }}{% if r.corrected_reference %} ({{ r.corrected_reference }}){% endif %} &mdash; {{ r.reason }}</li>
+{% endfor %}
+</ul>
+</fieldset>
+{% endif %}
+{% if invoice.superseded_by_id %}<p>Historical invoice. <a href="{% url 'invoice_detail' invoice.superseded_by_id %}">Open linked replacement</a></p>
+{% elif invoice.status == "submitted" and not has_payments %}<p><a class="btn" href="{% url 'invoice_create_replacement' invoice.pk %}">Retract and replace</a></p>{% endif %}
+{% if invoice.replacement_for_id %}<p><a href="{% url 'invoice_detail' invoice.replacement_for_id %}">Original invoice</a></p>{% endif %}
+{% if invoice.status == "draft" %}
+{% if invoice.abandoned_at %}<p>This replacement was abandoned. Its sources remain reserved to this correction chain.</p>
+<form method="post" action="{% url 'invoice_resume_replacement' invoice.pk %}">{% csrf_token %}<button class="btn">Resume replacement</button></form>
+{% else %}<p><a class="btn" href="{% url 'invoice_draft_detail' invoice.pk %}">Open draft</a></p>{% endif %}
+{% endif %}
+{% if open_funded_corrections or has_payments %}
+<h3>Funded corrections</h3>
+{% for p in open_funded_corrections %}<p><a href="{% url 'funded_correction_detail' p.pk %}">Open funded correction ({{ p.get_mode_display }})</a> — {{ p.reason }}</p>{% endfor %}
+{% if has_payments and not invoice.superseded_by_id %}<p><a class="btn secondary" href="{% url 'funded_correction_review' invoice.pk %}">Correct this funded invoice</a></p>{% endif %}
+{% endif %}
+<h3>Correction history</h3>
+{% for revision in invoice.revisions.all %}<p><a href="{% url 'invoice_revision_review' revision.pk %}">{{ revision.created_at|localtime }}: {{ revision.reason }}</a> ({{ revision.status }})</p>{% empty %}<p>No staged corrections.</p>{% endfor %}
+{% if invoice.correction_reason %}<p>{{ invoice.correction_reason|linebreaksbr }}</p>{% endif %}
+<p style="margin-top: 24px;"><a href="{% url 'invoice_draft_list' %}">← All invoices</a></p>
+{% endblock %}

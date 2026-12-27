@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block content %}<h1>Legacy invoice archive</h1>
+<p><a class="btn" href="{% url 'legacy_create' %}">Add legacy invoice</a> <a href="{% url 'invoice_draft_list' %}">Current invoices</a></p>
+{% if filter_state.active %}
+<div class="caution" data-filtered-review="1">
+  <strong>Showing only the legacy invoices named by the report notice.</strong>
+  {% if filter_state.matched_count %}{{ filter_state.matched_count }} matching invoice(s) are shown below out of {{ filter_state.total_count }} recorded; the rest of the archive is unchanged.{% else %}No matching legacy invoice is recorded now.{% endif %}
+  {% if filter_state.return_url %}Opening this filtered view changed nothing; it did not review, apply, post or clear any warning. <a href="{{ filter_state.return_url }}">Return to the report with its dates unchanged</a>{% endif %}
+  {% if filter_state.missing_count %}<p class="muted" style="margin:4px 0 0;">{{ filter_state.missing_count }} named invoice(s) ({{ filter_state.missing_ids|join:", " }}) are not recorded now; they may have been resolved or removed, or the report notice may be stale. They are not invented or shown.</p>{% endif %}
+  {% if filter_state.malformed %}<p class="muted" style="margin:4px 0 0;">Some filter values were unreadable and were ignored; only readable invoice ids are shown.</p>{% endif %}
+  {% if filter_state.no_valid_ids %}<p class="muted" style="margin:4px 0 0;">The filter did not name any readable invoice id, so no invoices are shown rather than showing the whole archive.</p>{% endif %}
+</div>
+{% endif %}
+<table><tr><th>Original number / ID</th><th>Client</th><th>Review</th></tr>{% for archive in archives %}<tr><td><a href="{% url 'legacy_detail' archive.pk %}">{{ archive.number|default:archive.original_id }}</a></td><td>{{ archive.client.name }}</td><td>{% if archive.reviewed_at %}Reviewed{% else %}Needs review{% endif %}</td></tr>{% empty %}<tr><td colspan="3">{% if filter_state.active %}No legacy invoice named by the report notice is present in the archive now. Return to the report to see its current coverage notice.{% else %}No legacy invoices recorded.{% endif %}</td></tr>{% endfor %}</table>{% endblock %}

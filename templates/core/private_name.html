@@ -1,0 +1,12 @@
+{% if private_name %}
+<details>
+  <summary>Use {{ private_name }} on this network</summary>
+  {% if using_name %}
+  <p>This browser reached Books by name over HTTPS. You can bookmark this address.</p>
+  {% else %}
+  <p>Keep using this IP address until the name works. Add these records to your private DNS server, or ask the operator about local discovery for a .local name.</p>
+  {% for record, ip in dns_records %}<p><code>{{ private_name }} {{ record }} {{ ip }}</code></p>{% endfor %}
+  <p>After pairing, <a rel="noreferrer noopener" target="_blank" href="https://{{ private_name }}/">test the name in another tab</a>. Stop at any certificate warning. Sign in and check the business before bookmarking.</p>
+  {% endif %}
+</details>
+{% endif %}

@@ -1,0 +1,37 @@
+[Unit]
+Description=Books private accounting service
+Requires=books-identity.service
+After=network.target books-identity.service books-init.service
+ConditionPathExists=/etc/books/installation.json
+
+# M12-002: while a maintenance hold is recorded, the launcher refuses writes and
+# serves only the 503 maintenance page; a restart stays frozen until an operator thaws.
+# M12-008: the "+" ExecStartPre runs service_boot.py prepare as root before the web
+# service starts (fixed paths, no shell): first-boot network selection, the listener
+# and leaf published under /run/books-network, and the boot links with the public
+# root fingerprint reported to the journal (DEC-NET-001, DEC-NET-007). A waiting,
+# closed or ambiguous preparation fails the start; RestartSec=10s retries a delayed
+# DHCP lease without a reinstall. The web process stays the unprivileged books
+# account: CAP_NET_BIND_SERVICE is its only privilege (443), and it has no access
+# to the root-only CA directory.
+[Service]
+User=books
+Group=books
+StateDirectory=books books-init
+StateDirectoryMode=0700
+WorkingDirectory=/opt/books
+ExecStartPre=+/usr/bin/python3.12 -I -B -S /opt/books/service_boot.py prepare
+ExecStart=/usr/bin/python3.12 -I -B -S /opt/books/server.py start
+Restart=on-failure
+RestartSec=10s
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/books
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+
+[Install]
+WantedBy=multi-user.target

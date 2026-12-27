@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% load money tz %}
+{% block title %}Month review {{ month }}{% endblock %}
+{% block content %}
+<h1>Month review — {{ view.window.start }} to {{ view.window.end }}</h1>
+<p class="muted">This page shows what a close review of this month would see: the blockers that would refuse a
+signoff, the follow-ups a signoff would disclose, and every review decision already recorded. Marking the month
+reviewed records your decision only — it posts nothing and is not a formal lock.</p>
+
+<div class="{% if view.review.status == "reviewed_current" %}card{% elif view.review.status == "needs_recheck" %}caution{% else %}card{% endif %}">
+  <p style="margin-top:0;"><strong>Review state:</strong>
+    <span class="badge">{{ view.review.status_label }}</span>
+    &middot; <strong>close readiness:</strong>
+    <span class="badge">{% if view.ready %}nothing blocks{% else %}{{ view.blockers|length }} blocker{{ view.blockers|length|pluralize }}{% endif %}</span>
+    &middot; <strong>coverage:</strong> <span class="badge">{{ view.coverage_status }}</span></p>
+  {% if view.review.status == "needs_recheck" %}
+  <p style="margin-bottom:0;"><strong>Why this month needs rechecking</strong> (derived, never stored on the decision):</p>
+  <ul style="margin:0 0 8px;padding-left:18px;">
+    {% for reason in view.review.needs_recheck_reasons %}
+    <li><code>{{ reason.kind }}</code> — {{ reason.detail }}</li>
+    {% endfor %}
+  </ul>
+  <p class="muted" style="margin-bottom:0;">{{ view.review.claims.meaning }}</p>
+  {% endif %}
+</div>
+
+<h2>Close blockers ({{ view.blockers|length }}) — a signoff would be refused until these are resolved</h2>
+{% if view.blockers %}
+<div class="caution">
+<ul style="margin:0;padding-left:18px;">
+  {% for item in view.blockers %}
+  <li>{{ item.detail }}
+    {% if item.account_name %}<em>({{ item.account_name }}{% if item.start %}, {{ item.start }}–{{ item.end }}{% endif %})</em>{% endif %}
+    {% if item.movement_ids %}<span class="muted"> register row{{ item.movement_ids|length|pluralize }}: {{ item.movement_ids|join:", " }}</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+<p class="muted" style="margin-bottom:0;">{{ view.claims.blocker_meaning }}</p>
+</div>
+{% else %}
+<p class="muted">Nothing in this month would block a close review.</p>
+{% endif %}
+
+<h2>Disclosed follow-ups ({{ view.followups|length }}) — a signoff would disclose these, never block on them</h2>
+{% if view.followups %}
+<div style="overflow-x:auto;">
+<table>
+  <thead><tr><th>Follow-up</th><th>Exposure</th></tr></thead>
+  <tbody>
+    {% for item in view.followups %}
+    <tr>
+      <td><code>{{ item.kind }}</code>{% if item.account_name %} <em>({{ item.account_name }})</em>{% endif %}</td>
+      <td>{{ item.detail }}
+        {% for invoice in item.invoices %}
+          <div><a href="{% url 'invoice_detail' invoice.invoice_id %}">{{ invoice.number }} · {{ invoice.client }}</a>{% if invoice.balance_cents %} · ${{ invoice.balance_cents|cents }}{% endif %}</div>
+        {% endfor %}
+        {% if item.outstanding_cents %} <strong>${{ item.outstanding_cents|cents }}</strong>{% endif %}
+        {% if item.count is not None %} <span class="muted">({{ item.count }} item{{ item.count|pluralize }})</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted">{{ view.claims.followup_meaning }}</p>
+{% else %}
+<p class="muted">Nothing is outstanding as a follow-up in this month.</p>
+{% endif %}
+
+<h2>Reconciled periods this month reads</h2>
+{% if view.reconciliation %}
+<div style="overflow-x:auto;">
+<table>
+  <thead><tr><th>Account</th><th>Checkpoint</th><th>Uncovered days in month</th><th>Reviewed periods touching this month</th></tr></thead>
+  <tbody>
+    {% for a in view.reconciliation %}
+    <tr>
+      <td>{{ a.name }}{% if a.ledger_code %} ({{ a.ledger_code }}){% endif %}</td>
+      <td>{{ a.checkpoint_status }}</td>
+      <td>{{ a.gap_count }}</td>
+      <td>
+        {% for period in a.reviewed_periods %}
+        {{ period.period_start }}–{{ period.period_end }} ({{ period.effective_status }}{% if period.stale_reason %}: {{ period.stale_reason }}{% endif %}){% if not forloop.last %}, {% endif %}
+        {% empty %}<span class="muted">none</span>{% endfor %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+
+<h2>Recorded review decisions ({{ view.review.signoffs|length }})</h2>
+{% if view.review.signoffs %}
+{% for s in view.review.signoffs %}
+<div class="card">
+  <p style="margin-top:0;"><strong>Revision {{ s.revision }}</strong> — {{ s.reviewer }} at {{ s.reviewed_at }}
+    <span class="muted">(review {{ s.review_id }}, request {{ s.request_id }})</span></p>
+  <p><em>{{ s.review_reason }}</em></p>
+  <p class="muted">Readiness digest at signoff: <code style="overflow-wrap:anywhere;">{{ s.preview_digest }}</code>.
+    Disclosed follow-ups at that time:
+    {% if s.followups_disclosed %}{{ s.followups_disclosed|length }} ({% for f in s.followups_disclosed %}{{ f.kind }}{% if not forloop.last %}, {% endif %}{% endfor %}){% else %}none{% endif %}.</p>
+</div>
+{% endfor %}
+{% else %}
+<p class="muted">No review decision has been recorded for this month yet.</p>
+{% endif %}
+
+<h2>Mark month reviewed</h2>
+{% if view.review.status == "reviewed_current" %}
+<p class="muted">This month is already reviewed and nothing recorded since then has touched it. There is
+nothing to reconfirm. If a later correction, backfill, flip or new activity affects it, this page will show
+Needs Recheck and a new confirmation will append the next revision — the decision above stays exactly as
+recorded.</p>
+<p class="muted">{{ view.claims.review_is_not_a_lock }}</p>
+{% else %}
+<div class="{% if view.ready %}card{% else %}caution{% endif %}">
+  <p style="margin-top:0;">You are confirming: <strong>the month {{ month }} as shown on this page</strong> —
+    {{ view.blockers|length }} blocker{{ view.blockers|length|pluralize }} (readiness
+    {% if view.ready %}clean{% else %}blocked: the confirmation will be refused until the blockers above are resolved{% endif %})
+    and {{ view.followups|length }} disclosed follow-up{{ view.followups|length|pluralize }}
+    {% if view.followups %}({% for f in view.followups %}{{ f.kind }}{% if not forloop.last %}, {% endif %}{% endfor %}){% else %}(none){% endif %}.</p>
+  <p class="muted">The confirmation below carries the exact readiness fingerprint shown here
+    (<code style="overflow-wrap:anywhere;">{{ view.readiness_digest }}</code>). If the facts change between now and your submit, the
+    confirmation is refused as stale rather than trusted — reload and confirm the current page.</p>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="confirm">
+    <input type="hidden" name="preview_digest" value="{{ view.readiness_digest }}">
+    <input type="hidden" name="request_id" value="{{ signoff_request_id }}">
+    <label for="reason">Why are you marking this month reviewed? (recorded verbatim)</label>
+    <textarea id="reason" name="reason" rows="3" required style="max-width:640px;"></textarea>
+    <p><label><input type="checkbox" name="confirm" value="yes"> I have reviewed the blockers and follow-ups above and I am marking this month reviewed. This records my review decision; it does not post, lock or change anything.</label></p>
+    <button type="submit" class="btn primary">Mark month reviewed</button>
+  </form>
+  <p class="muted" style="margin-bottom:0;">{{ view.claims.review_is_not_a_lock }}</p>
+</div>
+{% endif %}
+
+<p class="muted"><a href="{% url 'month_review_index' %}">All months</a> &middot;
+<a href="{% url 'report_close_exceptions' %}">Close exceptions</a> &middot;
+<a href="{% url 'reports' %}">Reports</a></p>
+{% endblock %}

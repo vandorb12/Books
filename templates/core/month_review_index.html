@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load money tz report_dates %}
+{% block title %}Month reviews{% endblock %}
+{% block content %}
+<h1>Month reviews</h1>
+<p class="muted">Every month the posted journal activity spans, with its derived review state. Marking a month
+reviewed records the owner's decision only — it posts nothing, changes no reconciliation and is not a formal
+lock. A month's Needs Recheck state is derived from later corrections, backfill, flips or new activity; it
+never hides an earlier decision.</p>
+
+<form method="get" style="margin-bottom:14px;">
+  <label for="start" style="display:inline-block;margin:0 8px 0 0;">From</label>
+  <input type="date" id="start" name="start" value="{{ scope.start }}" style="width:auto;display:inline-block;">
+  <label for="end" style="display:inline-block;margin:0 8px 0 12px;">Through</label>
+  <input type="date" id="end" name="end" value="{{ scope.end }}" style="width:auto;display:inline-block;">
+  <button type="submit" class="btn secondary" style="padding:6px 12px;">Apply range</button>
+</form>
+
+{% include "core/_scope_state.html" %}
+
+<table>
+  <thead><tr><th>Month</th><th>Review state</th><th>Signoff revisions</th><th>Needs-Recheck reasons</th><th></th></tr></thead>
+  <tbody>
+    {% for m in index.months %}
+    <tr>
+      <td>{{ m.month_start|month_label }} <span class="muted">({{ m.month_start }})</span></td>
+      <td><span class="badge">{{ m.status_label }}</span></td>
+      <td>
+        {% if m.signoff_count %}
+        {{ m.signoff_count }}{% if m.latest_signoff %} (latest by {{ m.latest_signoff.reviewer }}){% endif %}
+        {% else %}<span class="muted">none</span>{% endif %}
+      </td>
+      <td>{{ m.needs_recheck_reason_count }}</td>
+      <td><a href="{% url 'month_review_page' m.month_start %}">Open</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<p class="muted"><a href="{% url 'report_close_exceptions' %}?{{ report_query }}">Close exceptions for this range</a> &middot;
+<a href="{% url 'reports' %}?{{ report_query }}">Reports</a></p>
+{% endblock %}

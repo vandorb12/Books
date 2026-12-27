@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Refund{% endblock %}
+{% block content %}
+<h1>Refund — {{ intent.client.name }}</h1>
+<p class="muted">A proposal reserves funds but moves none. Only confirming the actual disbursement consumes the funds, exactly once.</p>
+
+<table>
+  <tbody>
+    <tr><th>Amount</th><td>${{ intent.amount_cents|cents }}</td></tr>
+    <tr><th>Funding receipt</th><td><a href="{% url 'payment_detail' intent.payment.pk %}">#{{ intent.payment.pk }}</a> ({{ intent.payment.client.name }})</td></tr>
+    <tr><th>Status</th><td>
+      {% if intent.status == 'proposed' %}<span class="badge off">Proposed — funds reserved</span>
+      {% elif intent.status == 'confirmed' %}<span class="badge">Confirmed — disbursed</span>
+      {% else %}<span class="badge off">Cancelled</span>{% endif %}
+    </td></tr>
+    {% if intent.intended_source_account %}<tr><th>Expected account</th><td>{{ intent.intended_source_account.name }}</td></tr>{% endif %}
+    {% if intent.note %}<tr><th>Notes</th><td>{{ intent.note }}</td></tr>{% endif %}
+  </tbody>
+</table>
+
+{% if intent.status == 'proposed' %}
+<h2>Confirm the actual disbursement</h2>
+<form method="post" action="{% url 'refund_confirm' intent.pk %}">
+  {% csrf_token %}
+  {{ confirm_form.as_p }}
+  <button type="submit" class="btn">Confirm refund</button>
+</form>
+<form method="post" action="{% url 'refund_cancel' intent.pk %}">
+  {% csrf_token %}
+  <label>Cancel reason <input type="text" name="reason" required></label>
+  <button type="submit" class="btn small">Cancel proposal</button>
+</form>
+{% endif %}
+
+{% if refund %}
+<h2>Recorded refund</h2>
+<table>
+  <tbody>
+    <tr><th>Paid from</th><td>{{ refund.source_account.name }}</td></tr>
+    <tr><th>Disbursed on</th><td>{{ refund.disbursed_on }}</td></tr>
+    <tr><th>Confirmed by</th><td>{{ refund.confirmed_by }}</td></tr>
+    <tr><th>Evidence</th><td>{{ refund.evidence_reference|default:"—" }}{% if refund.evidence_note %} — {{ refund.evidence_note }}{% endif %}</td></tr>
+    <tr><th>State</th><td>
+      {% if refund.status == 'disbursed' %}<span class="badge">Disbursed</span>{% else %}<span class="badge off">Reversed</span>{% endif %}
+    </td></tr>
+  </tbody>
+</table>
+{% if refund.status == 'disbursed' %}
+<form method="post" action="{% url 'refund_reverse' refund.pk %}">
+  {% csrf_token %}
+  <label>Reversal reason <input type="text" name="reason" required></label>
+  <button type="submit" class="btn small">Reverse refund</button>
+</form>
+{% endif %}
+{% endif %}
+
+<p style="margin-top:24px;"><a href="{% url 'funds_list' %}">← Client funds</a></p>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% load money tz %}{% block content %}<h1>Legacy invoice {{ archive.number|default:archive.original_id }}</h1>
+<p>{{ archive.client.name }} · Original ID: {{ archive.original_id }}</p>
+<p>Issued: {{ archive.issue_date|default:'Unknown' }} · Due: {{ archive.due_date|default:'Unknown' }}</p>
+<p>{% if archive.externally_settled %}<strong>Externally settled — payment history pending</strong>{% else %}Payment history pending; {% if archive.known_balance_cents != None %}known unpaid balance: ${{ archive.known_balance_cents|div100 }}{% else %}balance unknown{% endif %}{% endif %}</p>
+<p>Evidence: {{ archive.evidence_label }} — {{ archive.evidence_source }}. {{ archive.notes }}</p>
+{% if archive.document_path %}<p><a href="{% url 'legacy_pdf' archive.pk %}">Download original PDF</a></p>{% endif %}
+<h2>Proposed covered weeks</h2><ul>{% for coverage in archive.coverage.all %}<li>{{ coverage.week.service_start_date }} to {{ coverage.week.service_end_date }} — {% if coverage.is_reviewed %}Reviewed coverage{% else %}Not yet covered{% endif %}</li>{% empty %}<li>No service-week coverage selected.</li>{% endfor %}</ul>
+<h2>Other selected sources</h2><ul>{% for purchase in archive.covered_purchases.all %}<li>Purchase #{{ purchase.pk }}: {{ purchase.description }}</li>{% endfor %}{% for trip in archive.covered_trips.all %}<li>Trip #{{ trip.pk }}: {{ trip.trip_date }}</li>{% endfor %}</ul>
+{% if conflicts %}<h2>Conflicts to resolve</h2><ul>{% for conflict in conflicts %}<li>{{ conflict }}</li>{% endfor %}</ul>{% endif %}
+{% if not archive.reviewed_at %}<p><a href="{% url 'legacy_edit' archive.pk %}">Edit unreviewed evidence</a></p><form method="post">{% csrf_token %}<label><input type="checkbox" name="review_confirmed" required> I reviewed this source evidence and its coverage. This does not create payment history or revenue.</label><button class="btn">Confirm review</button></form>{% else %}<p>Reviewed by {{ archive.reviewer }} at {{ archive.reviewed_at|localtime }}.</p>{% endif %}
+{% if projection %}
+<h2>Derived balance (M3-005)</h2>
+<p class="muted">Known balance is the reviewed baseline and is never overwritten. New confirmed applications reduce a derived remaining only.</p>
+<ul>
+  <li>Known balance: {% if archive.known_balance_cents is not None %}${{ archive.known_balance_cents|div100 }}{% else %}unknown{% endif %}</li>
+  <li>New confirmed applied: ${{ projection.applied_cents|div100 }}</li>
+  <li>Derived remaining: {% if projection.remaining_cents is not None %}${{ projection.remaining_cents|div100 }}{% else %}n/a{% endif %} ({{ projection.status_label }})</li>
+</ul>
+{% if projection.needs_reconstruction %}<p><span class="badge off">Reconstruction gap — new evidence uses a reviewed reconstruction path, not an ordinary application.</span></p>{% endif %}
+{% if applications %}
+<table><tr><th>Payment</th><th>Amount</th><th>Effective date</th><th>Status</th></tr>
+{% for app in applications %}<tr><td><a href="{% url 'payment_detail' app.payment_id %}">#{{ app.payment_id }}</a></td><td>${{ app.amount_cents|div100 }}</td><td>{{ app.effective_date }}</td><td>{{ app.status }}</td></tr>{% endfor %}</table>
+{% else %}<p class="muted">No new applications recorded against this archive.</p>{% endif %}
+{% endif %}
+<p><a href="{% url 'legacy_list' %}">Back to legacy archive</a></p>{% endblock %}

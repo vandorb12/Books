@@ -1,0 +1,42 @@
+{% comment %}
+M11-002 (M11_TICKETS 002): the Reports landing's question-first cards and scope
+shortcuts, included by core/_report_shell.html only when the view sets
+report_landing (core.report_index). Read-only presentation: every link is a
+plain GET naming its own dates — a shortcut names its window outright, the same
+shape an old bookmark carries, and a card carries the scope the page already
+applied (report_query) — so every drilldown and return keeps the range or
+cutoff it came from. Nothing here posts, re-reads the filters or re-decides a
+scope; the shortcut windows come from core.report_views, derived from the books
+and the book clock.
+{% endcomment %}
+
+<nav class="card" aria-label="Report date shortcuts">
+  <p style="margin-top:0;"><strong>Jump to a scope:</strong></p>
+  <div class="row" style="margin-top:6px;">
+    {% for s in report_landing.shortcuts %}
+    <a class="btn secondary" style="padding:6px 12px;" href="{% url 'reports' %}?{{ s.query }}"{% if s.current %} aria-current="true"{% endif %}>{{ s.label }}{% if s.detail %} <span class="muted">({{ s.detail }})</span>{% endif %}</a>
+    {% endfor %}
+    <a class="btn secondary" style="padding:6px 12px;" href="#report-scope">Custom dates</a>
+  </div>
+  <p class="help" style="margin-bottom:0;">Each shortcut opens Reports over exactly the window it names. For any other dates, use the scope form above.</p>
+</nav>
+
+<h2>What do you want to check?</h2>
+<div class="grid">
+  <div class="card">
+    <p style="margin-top:0;"><a href="{% url 'report_receivables_aging' %}?{{ report_query }}"><strong>Who owes me money?</strong></a></p>
+    <p class="muted" style="margin-bottom:0;">Receivables aging — unpaid invoices and unbilled confirmed work as of the scope end.</p>
+  </div>
+  <div class="card">
+    <p style="margin-top:0;"><a href="{% url 'report_profit_and_loss' %}?{{ report_query }}"><strong>What came in and went out in cash?</strong></a></p>
+    <p class="muted" style="margin-bottom:0;">Cash earnings and spending — confirmed receipts less confirmed business expenses, by payment date.</p>
+  </div>
+  <div class="card">
+    <p style="margin-top:0;"><a href="{% url 'report_expenses' %}?{{ report_query }}"><strong>Where did the money go?</strong></a></p>
+    <p class="muted" style="margin-bottom:0;">Spending by category and vendor, with captures still awaiting review named apart.</p>
+  </div>
+  <div class="card">
+    <p style="margin-top:0;"><a href="{% url 'report_trial_balance' %}?{{ report_query }}"><strong>Do the books balance?</strong></a></p>
+    <p class="muted" style="margin-bottom:0;">Ledger check — every account's movement and ending balance, with the debit/credit control totals.</p>
+  </div>
+</div>

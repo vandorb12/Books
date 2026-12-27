@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% load money tz %}
+{% block title %}Cash movement{% endblock %}
+{% block content %}
+<h1>Business cash movement</h1>
+<p class="muted">Beginning and ending balances of the tracked business cash accounts, reconciled from posted
+ledger movements, with operating receipts and payments, owner flows, transfers between tracked business
+accounts and business card settlement identified separately. Business activity that never touched a tracked
+business cash account is listed below rather than hidden.</p>
+
+{% include "core/_report_shell.html" %}
+
+{% if not report.business_cash_tracked %}
+<div class="caution">
+  <strong>{{ report.statement }}</strong>
+  <p class="muted" style="margin-bottom:0;">This report deliberately does not present a zero-flow cash
+  statement: there is no tracked business cash account in this scope to reconcile, so the business activity
+  that happened is shown in the supplemental list below and in the profit-and-loss and financial-position
+  views.</p>
+</div>
+{% else %}
+<div class="card">
+  <p style="margin-top:0;">{{ report.statement }}</p>
+  <div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+    <thead><tr><th>Total business cash</th><th>Beginning</th><th>Movement</th><th>Ending</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>{{ report.tracked_cash_accounts|length }} tracked account{{ report.tracked_cash_accounts|length|pluralize }}</td>
+        <td>${{ report.total_beginning_cents|cents }}</td>
+        <td>${{ report.total_movement_cents|cents }}</td>
+        <td><strong>${{ report.total_ending_cents|cents }}</strong></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+  <p class="muted" style="margin-bottom:0;">
+    Transfers between tracked business accounts (including a tax-reserve transfer) net to
+    <strong>${{ report.internal_transfer_net_cents|cents }}</strong> across all tracked accounts: they change
+    where cash sits, not how much there is, and never a profit.
+  </p>
+</div>
+
+<h2>Tracked business cash accounts</h2>
+{% for a in report.accounts %}
+<div class="card">
+  <p style="margin-top:0;">
+    <strong><a href="{% url 'report_account_detail' a.code %}?{{ report_query }}">{{ a.code }} {{ a.name }}</a></strong>
+    <span class="muted">({{ a.account_type }})</span>
+    {% if a.reconciles %}<span class="badge">Reconciles</span>{% else %}<span class="badge">Does not reconcile</span>{% endif %}
+  </p>
+  <div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+    <thead><tr><th>Movement category</th><th>Amount</th><th>Entries</th></tr></thead>
+    <tbody>
+      <tr><td>Beginning balance</td><td>${{ a.beginning_balance_cents|cents }}</td>
+          <td class="muted">from posted lines before the window</td></tr>
+      {% for bucket in a.buckets %}
+      <tr>
+        <td>{{ bucket.label }}</td>
+        <td>${{ bucket.movement_cents|cents }}</td>
+        <td>{% for entry_id in bucket.entry_ids %}<a href="{% url 'journal_entry' entry_id %}">#{{ entry_id }}</a> {% endfor %}</td>
+      </tr>
+      {% empty %}
+      <tr><td class="muted" colspan="3">No posted movement in this window.</td></tr>
+      {% endfor %}
+      <tr><td><strong>Total movement</strong></td><td><strong>${{ a.movement_cents|cents }}</strong></td><td></td></tr>
+      <tr><td><strong>Ending balance</strong></td><td><strong>${{ a.ending_balance_cents|cents }}</strong></td><td></td></tr>
+    </tbody>
+  </table>
+</div>
+  {% if not a.reconciles %}
+  <div class="caution" style="margin-bottom:0;">Beginning balance plus the classified movements above do not
+  equal the ending balance for this account. Report this before relying on the figure.</div>
+  {% endif %}
+</div>
+{% endfor %}
+
+<h2>Movement by category, all tracked business cash combined</h2>
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Category</th><th>Net movement</th></tr></thead>
+  <tbody>
+    {% for row in report.bucket_totals %}
+    <tr><td>{{ row.label }}</td><td>${{ row.movement_cents|cents }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if report.unclassified_entry_ids %}
+<div class="caution">Some posted movements on a business cash account could not be classified from the
+entry's own counterpart lines and are held as <strong>needs owner review</strong>:
+{% for entry_id in report.unclassified_entry_ids %}<a href="{% url 'journal_entry' entry_id %}">#{{ entry_id }}</a> {% endfor %}.
+Nothing here guesses a category.</div>
+{% endif %}
+{% endif %}
+
+<h2>Business activity that did not move tracked business cash</h2>
+<p class="muted">A business expense paid with personal funds, a business card paid from a personal account, or
+a business payment received into a personal account affects the profit-and-loss and equity views but never
+business cash account movement. The funding account is named from the posting's own recorded source.</p>
+{% if report.personally_funded_events %}
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Date</th><th>Event</th><th>Amount</th><th>Accounts</th><th>Source account</th><th>Source record</th></tr></thead>
+  <tbody>
+    {% for event in report.personally_funded_events %}
+    <tr>
+      <td>{{ event.economic_date }}</td>
+      <td><a href="{% url 'journal_entry' event.entry_id %}">{{ event.label }}</a></td>
+      <td>${{ event.amount_cents|cents }}</td>
+      <td>{% for line in event.accounts %}{{ line.code }} {{ line.label }} ({{ line.direction }} ${{ line.amount_cents|cents }}){% if not forloop.last %}; {% endif %}{% endfor %}</td>
+      <td>{% for name in event.source_accounts %}{{ name }}{% empty %}<span class="muted">source account not recorded</span>{% endfor %}</td>
+      <td>{% for link in event.source_links %}{% if link.url %}<a href="{{ link.url }}">{{ link.label }}</a>{% else %}{{ link.label }}{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}<span class="muted">none recorded</span>{% endfor %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">No personally funded or personally received business event was posted in this window.</p>
+{% endif %}
+
+<h2>Business card charges in this window</h2>
+<p class="muted">A card charge is a paid expenditure at the charge date for cash-basis purposes; paying the
+card later only reduces the liability and is never counted as an expense again.</p>
+{% if report.business_card_charge_events %}
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Date</th><th>Event</th><th>Amount</th><th>Accounts</th><th>Source record</th></tr></thead>
+  <tbody>
+    {% for event in report.business_card_charge_events %}
+    <tr>
+      <td>{{ event.economic_date }}</td>
+      <td><a href="{% url 'journal_entry' event.entry_id %}">{{ event.label }}</a></td>
+      <td>${{ event.amount_cents|cents }}</td>
+      <td>{% for line in event.accounts %}{{ line.code }} {{ line.label }} ({{ line.direction }} ${{ line.amount_cents|cents }}){% if not forloop.last %}; {% endif %}{% endfor %}</td>
+      <td>{% for link in event.source_links %}{% if link.url %}<a href="{{ link.url }}">{{ link.label }}</a>{% else %}{{ link.label }}{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}<span class="muted">none recorded</span>{% endfor %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">No business card charge was posted in this window.</p>
+{% endif %}
+
+<h2>How to read this report</h2>
+<div class="card">
+  <ul style="margin:0;padding-left:18px;">
+    {% for claim, text in report.claims.items %}
+    <li>{{ text }}</li>
+    {% endfor %}
+  </ul>
+</div>
+
+<p class="muted"><a href="{% url 'reports' %}?{{ report_query }}">Back to Reports</a> &middot;
+<a href="{% url 'report_trial_balance' %}?{{ report_query }}">Trial balance</a> &middot;
+<a href="{% url 'report_profit_and_loss' %}?{{ report_query }}">Profit and loss</a></p>
+{% endblock %}

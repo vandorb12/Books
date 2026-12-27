@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% load money tz %}
+{% block title %}Preparer packet{% endblock %}
+{% block content %}
+<h1>Preparer packet</h1>
+<p><a href="#results">See unresolved items and follow-ups ↓</a></p>
+<p class="muted">One inspectable packet assembled from the accepted derived views — every number here is the same
+number the standalone report page shows over the same request. The packet adds no total of its own, keeps each
+section's own coverage label, and is a management preparer packet, not a legal or tax certification.</p>
+
+{% include "core/_report_shell.html" %}
+
+<h2>Cash-basis result for this window ({{ report.window.start }} – {{ report.window.end }})</h2>
+<div class="card">
+  <div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+    <thead><tr><th></th><th>Amount</th><th>Window coverage</th></tr></thead>
+    <tbody>
+      <tr><td>Income (cash basis)</td><td>${{ report.result.income_total_cents|cents }}</td>
+          <td rowspan="3"><span class="badge">{{ report.result.coverage_label }}</span></td></tr>
+      <tr><td>Expenses (cash basis)</td><td>${{ report.result.expense_total_cents|cents }}</td></tr>
+      <tr><td><strong>Net result</strong></td><td><strong>${{ report.result.net_income_cents|cents }}</strong></td></tr>
+    </tbody>
+  </table>
+</div>
+  <p class="muted" style="margin-bottom:0;">Generated {{ report.generated_at }} (UTC). A Partial label is kept
+  exactly as the reader judged it — this packet never presents a Partial window as Complete.</p>
+</div>
+
+<h2>Income accounts</h2>
+{% if report.income %}
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Account</th><th>Net</th></tr></thead>
+  <tbody>
+    {% for a in report.income %}
+    <tr><td>{{ a.code }} {{ a.label }}</td><td>${{ a.net_cents|cents }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="muted">No cash-basis income posted.</p>{% endif %}
+
+<h2>Expense categories, with the vendors the postings name</h2>
+{% if report.category_detail %}
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Category</th><th>Net</th><th>Vendors</th></tr></thead>
+  <tbody>
+    {% for c in report.category_detail %}
+    <tr>
+      <td>{{ c.code }} {{ c.label }}</td>
+      <td>${{ c.net_cents|cents }}</td>
+      <td>{{ c.vendors|join:", "|default:"(no vendor named by the postings)" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="muted">No expense posted.</p>{% endif %}
+
+<h2>Owner flows (equity, never income or operating expense)</h2>
+{% if report.owner_flows %}
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Account</th><th>Period debits</th><th>Period credits</th><th>Why it is excluded from the result</th></tr></thead>
+  <tbody>
+    {% for o in report.owner_flows %}
+    <tr>
+      <td>{{ o.code }} {{ o.label }}</td>
+      <td>${{ o.period_debit_cents|cents }}</td>
+      <td>${{ o.period_credit_cents|cents }}</td>
+      <td>{{ o.reason }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}<p class="muted">No owner contribution or draw movement in this window.</p>{% endif %}
+
+<h2>Reconciliation and review state by month</h2>
+{% if report.reconciliation %}
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Month</th><th>Review state</th><th>Signoffs</th></tr></thead>
+  <tbody>
+    {% for m in report.reconciliation %}
+    <tr>
+      <td><a href="{% url 'month_review_page' m.month_start %}">{{ m.month_start }}</a></td>
+      <td><span class="badge">{{ m.status_label }}</span>
+        {% if m.needs_recheck_reasons %}
+        <ul style="margin:4px 0 0;padding-left:16px;">
+          {% for reason in m.needs_recheck_reasons %}<li>{{ reason.detail }}</li>{% endfor %}
+        </ul>
+        {% endif %}
+      </td>
+      <td>{{ m.signoff_count }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+
+<h2 id="results">Every unresolved item ({% if report.ready %}none blocking{% else %}{{ report.blocking_count }} blocking{% endif %}, {{ report.followup_count }} disclosed)</h2>
+{% if report.unresolved %}
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Source</th><th>Item</th></tr></thead>
+  <tbody>
+    {% for item in report.unresolved %}
+    <tr>
+      <td>{% if item.source == "close_readiness" %}<span class="badge">blocker</span>{% else %}<span class="badge">follow-up</span>{% endif %}</td>
+      <td>{{ item.detail }}{% for invoice in item.invoices %}
+          <div><a href="{% url 'invoice_detail' invoice.invoice_id %}">{{ invoice.number }} · {{ invoice.client }}</a>{% if invoice.balance_cents %} · ${{ invoice.balance_cents|cents }}{% endif %}</div>
+        {% endfor %}
+        {% if item.outstanding_cents %} <strong>${{ item.outstanding_cents|cents }}</strong>{% endif %}{% if item.account_name %} <em>({{ item.account_name }})</em>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">Nothing is unresolved or disclosed for this window.</p>
+{% endif %}
+
+<h2>How to read this packet</h2>
+<div class="card">
+  <ul style="margin:0;padding-left:18px;">
+    {% for claim, text in report.claims.items %}
+    <li>{{ text }}</li>
+    {% endfor %}
+  </ul>
+</div>
+
+<p class="muted"><a href="{% url 'reports' %}?{{ report_query }}">Back to Reports</a> &middot;
+<a href="{% url 'report_profit_and_loss' %}?{{ report_query }}">Full P&amp;L</a> &middot;
+<a href="{% url 'report_expenses' %}?{{ report_query }}">Full expense detail</a> &middot;
+<a href="{% url 'report_close_exceptions' %}?{{ report_query }}">Full close exceptions</a></p>
+{% endblock %}

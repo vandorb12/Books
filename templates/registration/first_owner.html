@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Start your book · Books{% endblock %}
+{% block content %}
+<style>
+  .first-book {max-width:520px;margin:40px auto}
+  .first-book input[type=password] {width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}
+  .first-book .helptext,.first-book li {color:var(--muted);font-size:13px}
+  .first-book .errorlist li {color:#8a3030;font-size:15px}
+</style>
+<section class="first-book card">
+  <p class="badge">Private installation · First sign-in</p>
+  <h1>Start your book</h1>
+  {% include "core/private_name.html" %}
+  {% if network_policy %}
+    <p class="help">{{ network_policy.policy|capfirst }} installation.
+      {% if network_policy.web %}After sign-in, the owner can review new networks with password confirmation.
+      {% else %}Network changes are managed at the server console.{% endif %}
+      A DHCP reservation or static address helps keep your Books link stable.</p>
+  {% endif %}
+  <p>Enter the one-time code from the computer that prepared this installation. Choose a new password for <b>owner</b>.</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <p class="help">This creates one business with no sample transactions. After signing in, open More → Business to check your details.</p>
+    <button class="btn" type="submit">Create my book</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% load money tz %}
+{% block title %}Reconciliation and close exceptions{% endblock %}
+{% block content %}
+<h1>Reconciliation status and close exceptions</h1>
+<p><a href="#results">{{ report.blockers|length }} blockers · {{ report.followups|length }} follow-up groups ↓</a></p>
+<p class="muted">These are exactly the blockers and disclosed follow-ups the Mark month reviewed command
+revalidates on submit — the page a blocker names and the signoff it blocks can never disagree. Reviewing a
+month never posts or locks anything.</p>
+
+{% include "core/_report_shell.html" %}
+
+<div class="{% if report.ready %}card{% else %}caution{% endif %}">
+  <p style="margin-top:0;"><strong>Close readiness for this window:</strong>
+    <span class="badge">{% if report.ready %}Nothing blocks a close review{% else %}Blocked — resolve before review can be marked{% endif %}</span></p>
+  <p class="muted" style="margin-bottom:0;">{{ report.readiness_claims.followup_meaning }}</p>
+</div>
+
+<h2 id="results">Close blockers ({{ report.blockers|length }})</h2>
+{% if report.blockers %}
+<div class="caution">
+<ul style="margin:0;padding-left:18px;">
+  {% for item in report.blockers %}
+  <li>{{ item.detail }}
+    {% if item.account_name %}<em>({{ item.account_name }}{% if item.start %}, {{ item.start }}–{{ item.end }}{% endif %})</em>{% endif %}
+    {% if item.movement_ids %}<span class="muted"> register row{{ item.movement_ids|length|pluralize }}: {{ item.movement_ids|join:", " }}</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+</div>
+{% else %}
+<p class="muted">No unresolved register row, unreviewed capture, uncovered account period or stored Needs-Recheck
+period sits in this window.</p>
+{% endif %}
+
+<h2>Disclosed follow-ups ({{ report.followups|length }}) — visible, never blocking</h2>
+{% if report.followups %}
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Follow-up</th><th>Exposure</th></tr></thead>
+  <tbody>
+    {% for item in report.followups %}
+    <tr>
+      <td><code>{{ item.kind }}</code>{% if item.account_name %} <em>({{ item.account_name }})</em>{% endif %}</td>
+      <td>{{ item.detail }}
+        {% for invoice in item.invoices %}
+          <div><a href="{% url 'invoice_detail' invoice.invoice_id %}">{{ invoice.number }} · {{ invoice.client }}</a>{% if invoice.balance_cents %} · ${{ invoice.balance_cents|cents }}{% endif %}</div>
+        {% endfor %}
+        {% if item.outstanding_cents %} <strong>${{ item.outstanding_cents|cents }}</strong>{% endif %}
+        {% if item.count is not None %} <span class="muted">({{ item.count }} item{{ item.count|pluralize }})</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">Nothing is outstanding as a follow-up in this window.</p>
+{% endif %}
+
+<h2>Month review states in this window</h2>
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Month</th><th>Review state</th><th>Signoffs</th><th></th></tr></thead>
+  <tbody>
+    {% for m in report.months %}
+    <tr>
+      <td>{{ m.month_start }}</td>
+      <td><span class="badge">{{ m.status_label }}</span>
+        {% if m.needs_recheck_reasons %}
+        <ul style="margin:4px 0 0;padding-left:16px;">
+          {% for reason in m.needs_recheck_reasons %}<li>{{ reason.detail }}</li>{% endfor %}
+        </ul>
+        {% endif %}
+      </td>
+      <td>{{ m.signoff_count }}{% if m.latest_signoff %} (latest revision {{ m.latest_signoff.revision }} by {{ m.latest_signoff.reviewer }}){% endif %}</td>
+      <td><a href="{% url 'month_review_page' m.month_start %}">Open month review</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2>How to read this page</h2>
+<div class="card">
+  <ul style="margin:0;padding-left:18px;">
+    {% for claim, text in report.claims.items %}
+    <li>{{ text }}</li>
+    {% endfor %}
+  </ul>
+</div>
+
+<p class="muted"><a href="{% url 'reports' %}?{{ report_query }}">Back to Reports</a> &middot;
+<a href="{% url 'month_review_index' %}">All months</a></p>
+{% endblock %}

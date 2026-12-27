@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% load money tz report_dates %}
+{% block title %}Receivables aging{% endblock %}
+{% block content %}
+<h1>Receivables aging — as of {{ as_of_display|default:report.as_of }}</h1>
+<p><a href="#results">See outstanding balances ↓</a></p>
+<p class="muted">See what clients owed on this date and how late each invoice was. Later payments won’t change an earlier balance. Outstanding invoices don’t count as cash received.</p>
+
+{% include "core/_report_shell.html" %}
+
+<div class="card" id="results">
+  <p style="margin-top:0;">
+    <strong>{{ report.open_count }}</strong> open invoice{{ report.open_count|pluralize }} outstanding for
+    <strong>${{ report.outstanding_cents|cents }}</strong>;
+    <strong>{{ report.overdue_count }}</strong> past due;
+    <strong>{{ report.awaiting_count }}</strong> finalized awaiting submission (never aged as overdue);
+    <strong>{{ report.unbilled_count }}</strong> confirmed work week{{ report.unbilled_count|pluralize }} not yet billed
+    (current attention count, not reconstructed at the as-of date);
+    <strong>{{ report.paid_count }}</strong> fully paid.
+  </p>
+  <p class="muted" style="margin-bottom:0;">Aging is judged as of the window's end date ({{ report.as_of }}) against
+  what the record already said on that date: an application effective later is reported apart, never folded in, and a
+  reversal counts only from the date it was recorded.</p>
+</div>
+
+<h2>Aging buckets</h2>
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Bucket</th><th>Invoices</th><th>Balance</th></tr></thead>
+  <tbody>
+    {% for b in report.buckets %}
+    <tr>
+      <td>{{ b.label }}</td>
+      <td>{{ b.count }}</td>
+      <td>{% if b.balance_cents %}${{ b.balance_cents|cents }}{% else %}<span class="muted">—</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{% for b in report.buckets %}
+{% if b.invoices %}
+<h2>{{ b.label }} — ${{ b.balance_cents|cents }}</h2>
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Invoice</th><th>Client</th><th>Issued</th><th>Due</th><th>Total</th><th>Applied by this date</th><th>Balance</th><th>Payment status</th><th>Days past due</th><th>Applied later</th></tr></thead>
+  <tbody>
+    {% for i in b.invoices %}
+    <tr>
+      <td><a href="{% url 'invoice_detail' i.invoice_id %}">{{ i.number|default:"(draft)" }}</a></td>
+      <td>{{ i.client }}</td>
+      <td>{{ i.issue_date|default:"—" }}</td>
+      <td>{{ i.due_date|default:"—" }}</td>
+      <td>${{ i.total_cents|cents }}</td>
+      <td>${{ i.applied_cents|cents }}</td>
+      <td>${{ i.balance_cents|cents }}</td>
+      <td>{{ i.payment_status_label }}</td>
+      <td>{{ i.days_past_due }}</td>
+      <td>{% if i.applications_after_as_of_count %}${{ i.applications_after_as_of_cents|cents }} ({{ i.applications_after_as_of_count }})
+        {% else %}<span class="muted">—</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endfor %}
+
+{% if report.awaiting_submission %}
+<h2>Finalized, awaiting submission (not overdue by rule)</h2>
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Invoice</th><th>Client</th><th>Accepted due date</th><th>Total</th><th>Payment status</th><th>Why it is not aged at this date</th></tr></thead>
+  <tbody>
+    {% for i in report.awaiting_submission %}
+    <tr>
+      <td><a href="{% url 'invoice_detail' i.invoice_id %}">{{ i.number }}</a></td>
+      <td>{{ i.client }}</td>
+      <td>{{ i.due_date|default:"—" }}</td>
+      <td>${{ i.total_cents|cents }}</td>
+      <td>{{ i.payment_status_label }}</td>
+      <td>{{ i.awaiting_reason|default:"not submitted by this date" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted">A finalized-but-unsubmitted invoice is never called overdue, even when its accepted due date
+has passed (DEC-M3-QUEUE-001). One whose submission was recorded after the as-of date is reported here at that
+date, never aged.</p>
+{% endif %}
+
+{% if report.historical %}
+<h2>Void, replaced and retracted records (outside active receivables)</h2>
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Invoice</th><th>Client</th><th>Kind at this date</th><th>Total</th><th>Applied by this date</th><th>Applied later</th></tr></thead>
+  <tbody>
+    {% for h in report.historical %}
+    <tr>
+      <td><a href="{% url 'invoice_detail' h.invoice_id %}">{{ h.number|default:"(draft)" }}</a></td>
+      <td>{{ h.client }}</td>
+      <td>{{ h.kind }}</td>
+      <td>${{ h.total_cents|cents }}</td>
+      <td>${{ h.applied_cents|cents }}</td>
+      <td>{% if h.applications_after_as_of_cents %}${{ h.applications_after_as_of_cents|cents }}
+        {% else %}<span class="muted">—</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+
+{% if report.legacy %}
+<h2>Legacy archives (their own sections, never inside ordinary paid/unpaid totals)</h2>
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Original ID</th><th>Client</th><th>Status</th><th>Known balance</th><th>Newly applied</th><th>Remaining</th></tr></thead>
+  <tbody>
+    {% for l in report.legacy %}
+    <tr>
+      <td><a href="{% url 'legacy_detail' l.legacy_id %}">{{ l.original_id }}</a></td>
+      <td>{{ l.client }}</td>
+      <td>{{ l.status_label }}</td>
+      <td>{% if l.known_balance_cents is not None %}${{ l.known_balance_cents|cents }}{% else %}<span class="muted">unknown</span>{% endif %}</td>
+      <td>${{ l.applied_cents|cents }}</td>
+      <td>{% if l.remaining_cents is not None %}${{ l.remaining_cents|cents }}{% else %}<span class="muted">—</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted">Reviewed open legacy balances outstanding: <strong>${{ report.legacy_outstanding_cents|cents }}</strong>.
+Externally settled and unknown-balance archives are reconstruction gaps: they are disclosed here, are outside
+ordinary paid/unpaid totals, and cannot receive an ordinary application (M3-005).</p>
+{% endif %}
+
+{% if report.unsupported_history %}
+<h2>What this as-of reading cannot date (disclosed, never assumed)</h2>
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Record</th><th>Limits the reading because</th><th>Recorded date</th><th>How the reading handles it</th></tr></thead>
+  <tbody>
+    {% for d in report.unsupported_history %}
+    <tr>
+      <td>{{ d.reference }}</td>
+      <td>{{ d.kind_label }}</td>
+      <td>{{ d.evidence_date|default:"none recorded" }}</td>
+      <td>{{ d.detail }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+
+<h2>How to read this report</h2>
+<div class="card">
+  <ul style="margin:0;padding-left:18px;">
+    {% for claim, text in report.claims.items %}
+    <li>{{ text }}</li>
+    {% endfor %}
+  </ul>
+</div>
+
+<p class="muted"><a href="{% url 'reports' %}?{{ report_query }}">Back to Reports</a> &middot;
+<a href="{% url 'receivables' %}">Receivables page</a> &middot;
+<a href="{% url 'workweek_unbilled_list' %}">Unbilled work queue</a></p>
+{% endblock %}

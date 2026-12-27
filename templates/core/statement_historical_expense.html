@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+{% block title %}Movement {{ facts.id }} — confirm as a reviewed historical expense{% endblock %}
+{% block content %}
+<h1>Register movement {{ facts.id }} — {{ facts.account_name }} · historical expense review</h1>
+<p class="help">
+  <a href="{% url 'account_register' facts.account_pk %}">{{ facts.account_name }} register</a>
+  · <a href="{% url 'statement_match' facts.id %}">match this movement to an event already recorded</a>
+  · <a href="{% url 'statement_classify' facts.id %}">classify it on the forward review path</a>
+  · This page is for a purchase that happened <strong>on or before {{ facts.account_name }}'s verified opening
+    checkpoint's closing day</strong>: the accepted historical route posts it once at its own economic date and
+    writes an opening bridge so the verified checkpoint stays exactly as balanced as it was. A purchase dated
+    exactly on that closing day is history only when you have reviewed that it is already inside the verified
+    closing balance, which the preview asks. This page only shows facts
+    and previews. Only an explicit Confirm writes, and it writes through the accepted historical expense
+    command, which records the event, its bridge, the reviewed batch, the capture, the review, the row
+    evidence and the claim in one atomic step.
+</p>
+
+<div class="card">
+  <h2>This movement</h2>
+  <table>
+    <tr><th>Account</th><td>{{ facts.account_name }} · {{ facts.account_type }} · {{ facts.ownership }} ({{ facts.balance_noun }})</td></tr>
+    <tr><th>Statement date</th><td>{{ facts.statement_date }}</td></tr>
+    <tr><th>Amount</th><td>${{ facts.amount }} ({{ facts.amount_cents }} cents, {{ facts.currency }}) — a positive amount means this account's {{ facts.balance_noun }} increased</td></tr>
+    <tr><th>Description</th><td>{{ facts.description|default:"—" }}</td></tr>
+    <tr><th>External id</th><td>{% if facts.external_id %}{{ facts.external_id }} <span class="badge">{{ facts.external_namespace|default:"untrusted namespace" }}</span>{% else %}—{% endif %}</td></tr>
+    <tr><th>Source rows (lineage)</th><td>
+      {% for row in facts.rows %}
+        row {{ row.row_id }} ({{ row.kind }}) · import {{ row.import_id }} ({{ row.filename }}), row {{ row.ordinal }}{% if not forloop.last %}<br>{% endif %}
+      {% endfor %}
+    </td></tr>
+    <tr><th>Is this a purchase in this account's own terms?</th><td>
+      {% if facts.is_spending %}
+        Yes — this row spends {{ facts.gross_cents }} cents on {{ facts.account_name }}.
+      {% else %}
+        No — this row is money arriving on {{ facts.account_name }} (or a balance change its account type does not
+        record as a purchase). A deposit, a card payment or a refund side is never an expense: review the
+        <a href="{% url 'statement_match' facts.id %}">existing-event candidates and transfer pairing</a> for this row instead.
+      {% endif %}
+    </td></tr>
+  </table>
+</div>
+
+{% if claim %}
+<div class="card">
+  <h2>Already resolved — recorded claim</h2>
+  <p>This movement has one current claim. It is not offered for a second confirmation: a movement is resolved
+     once, and a wrong claim is fixed through a reviewed correction, never by resolving the movement again.</p>
+  <table>
+    <tr><th>Claim</th><td>{{ claim.kind_label }}{% if claim.side != "single" %} / {{ claim.side }} side{% endif %} of event <code>{{ claim.event_key }}</code> revision {{ claim.revision }}</td></tr>
+    <tr><th>Confirmed by</th><td>{{ claim.actor }} on {{ claim.created_at|date:"Y-m-d H:i" }}, request <code>{{ claim.request_id }}</code></td></tr>
+    <tr><th>Reason recorded</th><td>{{ claim.reason }}</td></tr>
+  </table>
+</div>
+{% endif %}
+
+{% if preview %}
+<div class="card">
+  <h2>Reviewed historical preview — confirm below only if these exact facts are right</h2>
+  <table>
+    <tr><th>Action</th><td>Record register movement {{ facts.id }} as one new historical expense event (event → opening bridge → reviewed batch → capture → review → claim), behind the verified checkpoint</td></tr>
+    <tr><th>Classification</th><td>{{ preview.classification_label }}{% if preview.classification == "mixed" %} <span class="badge">mixed purchase: both parts are recorded, in exact dollars</span>{% endif %}</td></tr>
+    <tr><th>Exact split</th><td>business ${{ preview.business_dollars }} ({{ preview.business_cents }} cents) · personal ${{ preview.personal_dollars }} ({{ preview.personal_cents }} cents) — together the {{ preview.gross_cents }} cents this register row records</td></tr>
+    <tr><th>Purchase date (you named it)</th><td>{{ preview.capture_date }} — the economic date this event posts at; the statement date {{ facts.statement_date }} is shown above and is never assumed</td></tr>
+    <tr><th>Vendor / description</th><td>{{ preview.vendor|default:"—" }}{% if preview.description %} · {{ preview.description }}{% endif %}</td></tr>
+    <tr><th>Business purpose</th><td>{{ preview.business_purpose }}</td></tr>
+    <tr><th>Expense category (business part)</th><td>{{ preview.expense_ledger_code|default:"none — this purchase has no business part" }}</td></tr>
+    <tr><th>Funded from</th><td>{{ facts.account_name }} ({{ facts.account_type }}, {{ facts.ownership }}) → ledger {{ preview.funding_ledger_code|default:"Owner Contribution / Draw — a personal account has no ledger account of its own" }}</td></tr>
+    <tr><th>Register-derived capture identity</th><td>token <code>{{ preview.capture_token }}</code> — the capture is created for this register row, so its provenance names the movement rather than a hand-typed id</td></tr>
+    <tr><th>Journal lines this confirmation will post (derived by the service, never supplied)</th><td>
+      {% for line in preview.lines %}
+        {{ line.direction }} {{ line.code }} {{ line.amount_cents }} cents {{ line.currency }} ({{ line.memo }}){% if not forloop.last %}<br>{% endif %}
+      {% empty %}
+        none — this is the audited no-business-posting decision for personal use of personal funds, recorded as an explicit decision, never as an empty journal
+      {% endfor %}
+    </td></tr>
+    <tr><th>Verified opening checkpoint (the anchor)</th><td>
+      {% if preview.checkpoint %}
+        anchor {{ preview.checkpoint.anchor_date }} · checkpoint revision {{ preview.checkpoint.revision }} ·
+        verified closing balance {{ preview.checkpoint.closing_balance_cents }} cents · source <code>{{ preview.checkpoint.source_ref }}</code>
+      {% else %}
+        no verified anchor this preview could post behind — see the reasons below
+      {% endif %}
+      {% if preview.reconciliations %}<br>reconciliations covering the event or the bridge: {% for item in preview.reconciliations %}{{ item.account_name }} {{ item.period_start }}..{{ item.period_end }} ({{ item.status }}){% if not forloop.last %}; {% endif %}{% endfor %}{% endif %}
+    </td></tr>
+    <tr><th>Opening bridge this confirmation will post (separately dated, derived from the event lines)</th><td>
+      {% if preview.bridge %}
+        dated at the anchor {{ preview.bridge.economic_date }}:<br>
+        {% for line in preview.bridge.lines %}
+          {{ line.direction }} {{ line.code }} {{ line.amount_cents }} cents{% if not forloop.last %}<br>{% endif %}
+        {% endfor %}
+        — the event posts once at {{ preview.capture_date }} and this bridge offsets it against Opening Equity at the anchor, so the checkpoint's verified closing balance is exactly what it was before.
+      {% else %}
+        none — no bridge is needed for these lines against this anchor
+      {% endif %}
+    </td></tr>
+    <tr><th>Statement rows this confirmation links</th><td>
+      {% for row in preview.source_rows %}row {{ row.row }} ({{ row.kind }}){% if not forloop.last %}, {% endif %}{% endfor %}
+    </td></tr>
+    <tr><th>Existing claims on this movement's event</th><td>
+      {% if preview.claims.movement %}movement claim: <code>{{ preview.claims.movement.event_key }}</code> rev {{ preview.claims.movement.revision }}{% else %}none on this movement{% endif %}
+      {% if preview.claims.event %}<br>this event is already claimed by a different movement: <code>{{ preview.claims.event.event_key }}</code> rev {{ preview.claims.event.revision }} (request {{ preview.claims.event.request_id }}){% endif %}
+    </td></tr>
+    <tr><th>Preview signature (bound into the confirmation)</th><td><code>{{ preview.signature }}</code></td></tr>
+    <tr><th>Reviewed batch identity</th><td><code>{{ preview.batch_key }}</code> — named by this account, the anchor date and this exact signature, so an exact repeat of this confirmation recognizes the stored batch instead of posting anything new</td></tr>
+    <tr><th>Competing-candidate digest</th><td><code>{{ preview.candidates_digest }}</code></td></tr>
+  </table>
+
+  {% if preview.candidates %}
+  <h3>Recorded events this register row could already be</h3>
+  <p class="help">These are read from the ledger as it stands. Nothing here is chosen for you, and confirming a new
+    historical expense does not dismiss any of them: they stay available on
+    <a href="{% url 'statement_match' facts.id %}">the match page</a>.</p>
+  <table>
+    <tr><th>Candidate</th><th>Amounts</th><th>Dates</th><th>Event</th><th>State</th></tr>
+    {% for candidate in preview.candidates %}
+    <tr>
+      <td>{{ candidate.source_label }} (source id {{ candidate.source_id }})</td>
+      <td>gross {{ candidate.gross_cents }} · signed {{ candidate.signed_cents }} cents — {{ candidate.direction }}</td>
+      <td>economic {{ candidate.economic_date|default:"—" }} · matched with {{ facts.statement_date }}</td>
+      <td>{% if candidate.event_key %}<code>{{ candidate.event_key }}</code> rev {{ candidate.revision|default:"—" }} ({{ candidate.posting_status }}){% else %}no posted event{% endif %}</td>
+      <td>
+        {% if candidate.compatible %}<span class="badge">compatible with this row</span>{% else %}<span class="badge">not selectable</span>{% endif %}
+        {% if candidate.ambiguous %}<span class="badge">ambiguous — several events agree</span>{% endif %}
+        {% for conflict in candidate.conflicts %}<br>{{ conflict }}{% endfor %}
+        {% for blocker in candidate.blockers %}<br>{{ blocker }}{% endfor %}
+        {% for note in candidate.notes %}<br><em>{{ note }}</em>{% endfor %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+
+  {% if preview.transfer_candidates %}
+  <h3>Register movements this row could instead pair with as one transfer</h3>
+  <p class="help">A transfer between tracked accounts is never income or expense. If this row is really one side of
+    such a settlement, confirm it on <a href="{% url 'statement_match' facts.id %}">the pairing side of the match page</a>
+    instead of recording it as a purchase.</p>
+  <table>
+    <tr><th>Movement</th><th>Account</th><th>Statement date</th><th>Amount</th><th>Direction</th><th>Mapping it would use</th></tr>
+    {% for option in preview.transfer_candidates %}
+    <tr>
+      <td>{{ option.movement_id }}</td>
+      <td>{{ option.account_name }} ({{ option.account_type }}, {{ option.ownership }})</td>
+      <td>{{ option.statement_date }}</td>
+      <td>{{ option.signed_cents }} cents</td>
+      <td>{{ option.side }} side</td>
+      <td>{{ option.mapping_label }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+
+  {% if preview.review_required %}
+  <div class="caution">
+    <h3>Competing facts you need to weigh before a new event is recorded</h3>
+    <ol>
+      {% for item in preview.review_required %}<li>{{ item }}</li>{% endfor %}
+    </ol>
+    <p>Tick the acknowledgement below to record that you weighed exactly this list. Without it the
+      confirmation refuses, and no candidate is dismissed by this page.</p>
+  </div>
+  {% endif %}
+
+  {% if preview.closing_balance_review %}
+  <div class="caution">
+    <h3>This row is dated on the day the verified statement closing balance closes — it needs your reviewed decision</h3>
+    <p>{{ preview.closing_balance_review.question }}</p>
+    <p>Tick the acknowledgement below to record that decision. Without it the confirmation refuses and the row
+      stays in Needs Review: the date alone never says whether the activity is inside the closing balance.</p>
+  </div>
+  {% endif %}
+
+  {% if preview.blocked %}
+  <div class="caution">
+    <h3>This row cannot be posted as a historical expense as it stands — it stays in Needs Review</h3>
+    <ol>
+      {% for item in preview.blocked %}<li>{{ item }}</li>{% endfor %}
+    </ol>
+    <p>No confirmation is offered for a preview the accepted command would refuse. A date inside the covered
+      window belongs on the forward review path: <a href="{% url 'statement_classify' facts.id %}">classify this
+      movement forward</a>. History already reviewed through the guided batch is on
+      <a href="{% url 'historical_backfill_history' facts.account_pk %}">{{ facts.account_name }}'s backfill history</a>.
+      A row money is arriving on is a receipt, refund or transfer side: use
+      <a href="{% url 'statement_match' facts.id %}">the match page</a> for those.</p>
+  </div>
+  {% endif %}
+
+  {% if preview.notes %}
+  <ul>
+    {% for note in preview.notes %}<li>{{ note }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if preview.confirmable %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="confirm">
+    <input type="hidden" name="token" value="{{ preview.token }}">
+    <input type="hidden" name="review_classification" value="{{ preview.classification }}">
+    <input type="hidden" name="review_business_cents" value="{{ preview.business_cents }}">
+    <input type="hidden" name="review_personal_cents" value="{{ preview.personal_cents }}">
+    <input type="hidden" name="review_expense_ledger_id" value="{% if preview.expense_ledger_id %}{{ preview.expense_ledger_id }}{% endif %}">
+    <input type="hidden" name="review_capture_date" value="{{ preview.capture_date }}">
+    <input type="hidden" name="review_vendor" value="{{ preview.vendor }}">
+    <input type="hidden" name="review_description" value="{{ preview.description }}">
+    <input type="hidden" name="review_business_purpose" value="{{ preview.business_purpose }}">
+    {% if preview.review_required %}
+    <p><label><input type="checkbox" name="acknowledge" value="1" required>
+      I weighed every competing recorded event and supported transfer pairing this preview lists, and this
+      register row is a separate new purchase.</label></p>
+    {% endif %}
+    {% if preview.closing_balance_review %}
+    <p><label><input type="checkbox" name="acknowledge_closing_balance" value="1" required>
+      I checked the statement this row came from: this activity is already included in the verified statement
+      closing balance of {{ preview.closing_balance_review.anchor_date }} (checkpoint revision
+      {{ preview.closing_balance_review.checkpoint_revision }}, {{ preview.closing_balance_review.closing_balance_cents }}
+      cents), so recording it at this date with its bridge at the same date leaves that verified balance exactly
+      what it was. It is not new activity that balance does not already cover.</label></p>
+    {% endif %}
+    <p><label>Reason (required — why this register row is this purchase, in your own words)
+      <textarea name="reason" rows="3" required>{{ request.POST.reason }}</textarea></label></p>
+    <p><button class="btn" type="submit">Confirm exactly this previewed historical expense</button></p>
+    <p class="help">Confirming uses only the facts this page signed into the token: the movement, the actor, the
+      reviewer, this request id, this signature, the split, category, purchase date, vendor, description and
+      business purpose shown above, and the acknowledgement token this preview issued — including the
+      closing-balance acknowledgement when this row is dated on the checkpoint's closing day. The re-posted reviewed
+      fields are compared against the signed token before anything else, so a tampered or changed value is
+      refused before any replay question is even asked. The event key, journal lines, bridge, anchor date,
+      anchor balance and anchor revision are derived by the accepted service — this page never accepts them
+      from the browser, and any such field a browser adds is simply not part of the confirmation. If anything
+      has changed since you reviewed it, the confirmation is refused and nothing is written; confirming the
+      same request again returns the recorded claim.</p>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if claim %}
+{% else %}
+<div class="card">
+  <h2>What this purchase was</h2>
+  <p class="help">Business, wholly personal, or a mixed purchase with an exact split. The two parts must add up to
+    the exact {{ facts.gross_cents }} cents this register row records — the page never rounds a split or guesses a
+    business share. A business part needs an expense category; a wholly personal purchase has none.
+    A vendor or a description is required, and the business purpose is required for any purchase with a business
+    part. The economic (purchase) date is yours to type — nothing is prefilled from the statement date.</p>
+  {% if facts.is_spending %}
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="preview">
+    <table>
+      {{ form.as_table }}
+    </table>
+    <p><button class="btn" type="submit">Preview this historical expense (reads only — nothing is written)</button></p>
+    <p class="help">The preview shows the exact event lines and the separately dated opening bridge the accepted
+      historical command would post against your verified checkpoint, the recorded events and transfer pairings it
+      found, and every reason the row cannot be posted this way. Only the Confirm step writes, and it writes through
+      the accepted historical expense command.</p>
+    <p class="help">If you are not sure this purchase happened before the verified opening checkpoint, the
+      <a href="{% url 'statement_classify' facts.id %}">forward classification page</a> refuses pre-anchor dates
+      and points back here, so a date cannot quietly take the wrong route. A date exactly on the day that
+      checkpoint closes is asked about on the preview: only your reviewed decision that the activity is already
+      inside the verified closing balance posts it as history, and an unanswered row stays in Needs Review.</p>
+  </form>
+  {% else %}
+  <p class="caution">This row is not a purchase in {{ facts.account_name }}'s own balance terms, so no expense
+    split is offered for it. It stays in Needs Review until it is matched to an existing event or paired as a
+    transfer: <a href="{% url 'statement_match' facts.id %}">open the match page</a>.</p>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

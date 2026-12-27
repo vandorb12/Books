@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Add expense to client billing{% endblock %}
+{% block content %}
+<h1>Add to client billing</h1>
+<div class="card">
+  <p>
+    <strong>Expense:</strong> {{ capture.vendor|default:capture.description }}<br>
+    <strong>Date:</strong> {{ capture.capture_date|date:"Y-m-d" }}<br>
+    <strong>Amount:</strong> ${{ capture.amount_cents|cents }} {{ capture.currency }}
+  </p>
+</div>
+
+{% if linked_purchase %}
+  <p class="muted">
+    This expense is already reimbursed through
+    <a href="{% url 'purchase_detail' linked_purchase.pk %}">client purchase #{{ linked_purchase.pk }}</a>.
+  </p>
+{% endif %}
+
+{% if needs_review %}
+  <div class="caution">
+    {{ needs_review_reason }}
+    {% if review %}
+      <a href="{% url 'expense_capture_detail' capture.pk %}">Open the expense</a> to see the
+      refund, correction or posting behind that decision.
+    {% else %}
+      <a href="{% url 'expense_review' capture.pk %}">Open the review</a> first.
+    {% endif %}
+  </div>
+{% else %}
+  <form method="post">
+    {% csrf_token %}
+    {# form.as_p already renders the non-field refusal, so naming it again here would show the owner the same sentence twice. #}
+    {{ form.as_p }}
+    <div class="row">
+      <button type="submit" name="link_expense" value="1" class="btn">Add to client billing</button>
+    </div>
+    <p class="help">
+      This creates a dated client purchase for the full expense amount so it can be
+      recharged. Submitting the same client and engagement again changes nothing; a
+      different one is refused until the existing purchase is corrected.
+    </p>
+  </form>
+{% endif %}
+
+<div class="row">
+  <a class="btn secondary" href="{% url 'expense_capture_detail' capture.pk %}">Back to the expense</a>
+</div>
+{% endblock %}

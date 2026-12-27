@@ -1,0 +1,43 @@
+{% comment %}
+M11-001 (M11_TICKETS 001): the one statement of which scope a report page
+actually applied. Readable name first, the ISO form the accepted pages, links
+and bookmarks use beside it, and an outright statement when the owner's request
+was refused and the derived default window is shown instead.
+
+Read-only presentation over the scope state core.report_views resolved. It
+never re-reads the filters, never re-decides a scope and never restates an
+amount: a report's figures come from core.report_scope's selection, not from
+this text.
+{% endcomment %}
+
+<div class="card">
+  <p style="margin-top:0;">
+    <strong>Showing:</strong>
+    {{ scope_label.readable }}
+    <span class="muted">({{ scope_label.iso }})</span>
+    · <strong>scope:</strong> {{ scope_label.mode_label }} ({{ scope_label.mode_includes }})
+    · <strong>days:</strong> {{ scope_label.days }}
+  </p>
+  {% if scope_notice %}
+  <div class="caution">
+    <p style="margin-top:0;"><strong>Your request was not applied.</strong></p>
+    <ul style="margin:0 0 8px;padding-left:18px;">
+      {% for reason in scope_notice.reasons %}<li>{{ reason }}</li>{% endfor %}
+    </ul>
+    <p style="margin-bottom:0;">
+      The figures below use the default dates
+      <strong>{{ scope_label.readable }}</strong> ({{ scope_label.iso }}).
+      Your records are unchanged.
+      <span class="muted">You asked for:
+        {% for name, value in scope_notice.asked.items %}{{ name }}={% if value %}{{ value }}{% else %}empty{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}.</span>
+    </p>
+  </div>
+  {% elif scope_state.applied_default %}
+  <p class="muted" style="margin-bottom:0;">No dates were supplied. {% if active_report == "months" %}Showing the month review history.{% else %}Showing this month through today.{% endif %}</p>
+  {% endif %}
+  {% if scope_state.control_notes %}
+  <p class="help" style="margin-bottom:0;">
+    {% for note in scope_state.control_notes %}{{ note }}{% if not forloop.last %} {% endif %}{% endfor %}
+  </p>
+  {% endif %}
+</div>

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% load money tz %}
+{% block title %}Journal entry #{{ entry.pk }}{% endblock %}
+{% block content %}
+<h1>Journal entry #{{ entry.pk }}</h1>
+<p>{{ type_label }}{% if balance_only %} <span class="badge">balance-only</span>{% endif %}
+  <span class="badge">{{ entry.get_status_display }}</span></p>
+{% if balance_only %}
+<p class="help">Balance-only entry: it sets or offsets a balance at an opening anchor and is
+excluded from income/expense totals.
+{% if not balance_only_chain.is_root %} It keeps that identity because its correction chain
+roots at the {{ balance_only_chain.root_type }} checkpoint: <a href="{% url 'journal_entry' balance_only_chain.root_entry_id %}">entry #{{ balance_only_chain.root_entry_id }}</a>.{% endif %}</p>
+{% endif %}
+
+<div class="card">
+  <table>
+    <tr><th>Economic date</th><td>{{ entry.economic_date }}</td></tr>
+    <tr><th>Recorded</th><td>{{ entry.recorded_at|localtime }}</td></tr>
+    <tr><th>Actor</th><td>{{ entry.actor }}</td></tr>
+    <tr><th>Reason</th><td>{{ entry.reason }}</td></tr>
+    <tr><th>Currency</th><td>{{ entry.currency }}</td></tr>
+    {% if entry.event_key %}<tr><th>Event key</th><td>{{ entry.event_key }}</td></tr>{% endif %}
+    {% if posting_record %}
+    <tr><th>Posting identity</th><td>{{ posting_record.event_key }} revision {{ posting_record.revision }} ({{ posting_record.get_status_display }})</td></tr>
+    {% endif %}
+  </table>
+</div>
+
+<h2>Lines</h2>
+{% if lines %}
+<table>
+  <thead><tr><th>Account</th><th>Debit</th><th>Credit</th><th>Memo</th></tr></thead>
+  <tbody>
+    {% for line in lines %}
+    <tr>
+      <td>{{ line.account.code }} {{ line.account.label }}</td>
+      <td>{% if line.direction == "debit" %}${{ line.amount_cents|cents }}{% else %}-{% endif %}</td>
+      <td>{% if line.direction == "credit" %}${{ line.amount_cents|cents }}{% else %}-{% endif %}</td>
+      <td>{{ line.memo|default:"" }}</td>
+    </tr>
+    {% endfor %}
+    <tr>
+      <th>Total</th>
+      <th>${{ debit_total|cents }}</th>
+      <th>${{ credit_total|cents }}</th>
+      <th>{% if balanced %}<span class="badge">Balanced</span>{% else %}<span class="badge off">Out of balance</span>{% endif %}</th>
+    </tr>
+  </tbody>
+</table>
+{% else %}
+<p class="muted">This entry has no posting lines.</p>
+{% endif %}
+
+<h2>Sources</h2>
+{% if source_links or appended_links %}
+<h3>Recorded when this entry was posted</h3>
+{% if source_links %}
+<ul>
+  {% for link in source_links %}
+  <li>{% if link.url %}<a href="{{ link.url }}">{{ link.label }}</a>{% else %}{{ link.label }} <span class="muted">(reference only — no in-app page for this source kind)</span>{% endif %}</li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="muted">No source references were recorded with this entry.</p>
+{% endif %}
+{% if appended_links %}
+<h3>Appended to the posting lineage afterwards</h3>
+<p class="muted">Evidence matched to this posting after it was posted. It is attached to the posting record
+({{ posting_record.event_key }} revision {{ posting_record.revision }}) and is listed separately: the entry
+and the references it was posted with were never edited.</p>
+<ul>
+  {% for link in appended_links %}
+  <li>{% if link.url %}<a href="{{ link.url }}">{{ link.label }}</a>{% else %}{{ link.label }} <span class="muted">(reference only — no in-app page for this source kind)</span>{% endif %} <span class="badge">appended later</span></li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% else %}
+<p class="muted">No source references were recorded with this entry, and none were appended to its posting lineage.</p>
+{% endif %}
+
+<h2>Correction lineage</h2>
+{% if lineage %}
+<ul>
+  {% for relation, related in lineage %}
+  <li>{{ relation }} <a href="{% url 'journal_entry' related.pk %}">entry #{{ related.pk }}</a> ({{ related.economic_date }}, {{ related.entry_type }})</li>
+  {% endfor %}
+</ul>
+<p class="help">Posted entries are never edited or deleted. A correction is a new linked
+reversal/replacement entry, so the full history stays visible.</p>
+{% else %}
+<p class="muted">No reversals or replacements are linked to this entry.</p>
+{% endif %}
+
+<p><a href="{% url 'journal' %}">Back to the journal</a></p>
+{% endblock %}

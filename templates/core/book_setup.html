@@ -1,0 +1,355 @@
+{% extends "base.html" %}
+{% block title %}Set up your books · Books{% endblock %}
+{% block content %}
+<h1>Set up your books</h1>
+{% if notice_text %}<div class="caution" role="alert">{{ notice_text }}</div>
+<p><a class="btn secondary" href="{% url 'home' %}">Return to Overview</a></p>{% endif %}
+
+{% if no_book %}
+<div class="card"><p>This installation has no book yet. Pairing creates the book and its setup invitation together.</p>
+<a class="btn" href="{% url 'home' %}">Back to Overview</a></div>
+{% elif offer %}
+<div class="card">
+  <h2>Guided setup</h2>
+  <p>Books will keep your place at every step. Starting the guide never changes your existing clients, rates, weeks, invoices or records.</p>
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="action" value="start">
+    <input type="hidden" name="revision" value="{{ revision }}">
+    <button class="btn" type="submit">Start guided setup</button>
+  </form>
+  <a class="btn secondary" href="{% url 'home' %}">Back to Overview</a>
+</div>
+{% elif invited %}
+<div class="card">
+  <h2>Welcome — set up your books</h2>
+  <p>Start the guided setup, or explore first; your choice is remembered and a resume checklist stays on Overview until setup finishes.</p>
+  <div class="row">
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="action" value="start">
+      <input type="hidden" name="revision" value="{{ revision }}">
+      <button class="btn" type="submit">Set up your books</button>
+    </form>
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="action" value="explore">
+      <input type="hidden" name="revision" value="{{ revision }}">
+      <button class="btn secondary" type="submit">Explore Books first</button>
+    </form>
+  </div>
+</div>
+{% elif completed %}
+<div class="card"><h2>Setup complete</h2>
+  <p>This book's guided setup is finished, so its Overview checklist is closed.</p>
+  <a class="btn" href="{% url 'home' %}">Go to Overview</a></div>
+{% else %}
+<details class="card" aria-label="Setup progress">
+  <summary>{% if step %}Step {{ step_number }} of {{ checklist|length }} · {% endif %}View progress</summary>
+  <ol>
+    {% for row in checklist %}
+    <li{% if row.state == "next" %} aria-current="step"{% endif %}>{% if row.state == "saved" %}<strong>{{ row.title }}</strong> · saved{% elif row.state == "skipped" %}{{ row.title }} · skipped for now{% elif row.state == "next" %}{{ row.title }} · you are here{% else %}<span class="muted">{{ row.title }} · not reached yet</span>{% endif %}</li>
+    {% endfor %}
+  </ol>
+</details>
+
+{% if step %}
+<section class="card" aria-labelledby="step-title">
+  <h2 id="step-title">{{ step.title }}</h2>
+  {% if step.key == "network_notice" %}
+    {% if network_notice.state == "known" %}
+      <p><strong>Network administration on this installation: {{ network_notice.policy|capfirst }}</strong></p>
+      {% if network_notice.policy == "managed" %}
+        <p>A system operator controls network settings from the server console using the terminal menu or commands.</p>
+      {% endif %}
+      {% if network_notice.web %}
+        <p>You have revocable permission for network administration. Changes require your password. The server operator can grant or revoke this permission.</p>
+      {% else %}
+        <p>Browser network decisions are currently closed by the operator. Use the server console for changes.</p>
+      {% endif %}
+      <a href="{% url 'help_center' %}#networks">Administrator help for networks</a>
+    {% elif network_notice.state == "operator-managed" %}
+      <p><strong>Network settings stay with your server operator.</strong> This installation is served through a proxy or host configuration the operator manages. Books makes no network changes here.</p>
+    {% else %}
+      <p><strong>Live network status unavailable.</strong> Books could not read the current network setting from this page right now, so no policy is claimed. Nothing changed. The server console shows the current connection status, and you can continue setup.</p>
+    {% endif %}
+    <h3>Keep your Books address stable</h3>
+    <p>We recommend reserving this IP address for Books in your router's DHCP settings. If you manage addresses manually, a static IP works too. A stable address keeps bookmarks working and reduces the need to replace certificates when the address changes. You can skip this step and keep using automatic addressing.</p>
+    {% if address %}
+    {% if not address.using_name %}<p><strong>Keep using IP addresses</strong> is the default. Choose Continue to keep your current link.</p>{% endif %}
+    <details{% if address.using_name %} open{% endif %}>
+      <summary>Friendly name or custom domain (optional)</summary>
+      {% if address.name %}
+        {% if address.using_name %}
+        <p>This browser already reaches Books by the name <strong>{{ address.name }}</strong> over HTTPS. Bookmark this address if the business is correct. Keep the IP address as a fallback.</p>
+        {% else %}
+        <p>This installation is ready for the name <strong>{{ address.name }}</strong>. Keep using the IP address until the name works in your browser.</p>
+        {% if address.discovery %}
+        <p><strong>Friendly name</strong> uses local discovery (mDNS). Ask the operator to enable Books discovery with Avahi. Use a device on the same local network.</p>
+        {% else %}
+        <p><strong>Custom domain</strong> uses private DNS. Add each record on your DNS server. In Pi-hole, use Local DNS records and enter each name and address pair.</p>
+        {% for record, ip in address.records %}<p style="overflow-wrap:anywhere"><code>{{ address.name }} {{ record }} {{ ip }}</code></p>{% endfor %}
+        {% endif %}
+        <p>When the name is ready, <a rel="noreferrer noopener" target="_blank" href="https://{{ address.name }}/">open it in a new tab</a> and check it from this browser. Stop if the browser shows a certificate warning. Sign in and confirm the business before bookmarking.</p>
+        <p class="muted">If the name does not resolve, check the spelling and network with the operator. Return to your working IP link.</p>
+        {% endif %}
+      {% else %}
+        <p>No name is set on this installation yet. Ask your operator to check the server console and installation settings. A friendly .local name uses local discovery. A custom domain uses private DNS. Either needs a matching Books certificate.</p>
+      {% endif %}
+      <p class="muted">This choice is optional. Continue without a name or come back later.</p>
+    </details>
+    {% endif %}
+  {% elif step.key == "business_details" %}
+    <p class="muted">These details appear in the <strong>From</strong> block on your invoices. Your login identity stays separate from them. Optional fields left blank simply do not appear.</p>
+    <form method="post" id="guide-step-form" data-guide-step="business_details">{% csrf_token %}
+      <input type="hidden" name="revision" value="{{ revision }}">
+      <input type="hidden" name="business_fingerprint" value="{{ business_fingerprint }}">
+      {% for field in step_form %}
+      <p>{{ field.label_tag }}{{ field }}{% for error in field.errors %}<span class="error" role="alert">{{ error }}</span>{% endfor %}</p>
+      {% endfor %}
+      <p>Currency and time zone · {{ business.get_currency_display }} · {{ timezone_name }}</p>
+      <div class="card" aria-label="Customer-visible preview">
+        <h3>What your customer will see</h3>
+        <p class="muted">Your invoice preview updates as you type. Issued invoices stay unchanged.</p>
+        <div id="sender-preview">
+          <strong>From</strong>
+          <div id="preview-name">{{ business.name }}</div>
+          <div id="preview-address"{% if not business.postal_address %} hidden{% endif %}>{{ business.postal_address }}</div>
+          <div id="preview-phone"{% if not business.phone %} hidden{% endif %}>{% if business.phone %}Phone: {{ business.phone }}{% endif %}</div>
+          <div id="preview-contact"{% if not business.contact_details %} hidden{% endif %}>{{ business.contact_details }}</div>
+        </div>
+      </div>
+      <div class="row">
+        {% if show_continue %}<button class="btn" type="submit" name="action" value="continue">Continue</button>{% endif %}
+        {% if show_back %}<button class="btn secondary" type="submit" name="action" value="back" formnovalidate>Back</button>{% endif %}
+        <button class="btn secondary" type="submit" name="action" value="exit">Save and exit</button>
+      </div>
+    </form>
+  {% elif step.key == "starting_path" %}
+    <p class="muted">Books uses your answer to decide what to guide next. Choosing here posts nothing and changes no report coverage.</p>
+    <form method="post" id="guide-step-form" data-guide-step="starting_path">{% csrf_token %}
+      <input type="hidden" name="revision" value="{{ revision }}">
+      <fieldset>
+        <legend>Which describes you right now?</legend>
+        {{ step_form.starting_path }}
+        {% for error in step_form.starting_path.errors %}<span class="error" role="alert">{{ error }}</span>{% endfor %}
+      </fieldset>
+      <ul class="muted">
+        <li><strong>New business</strong> — the book stays empty.</li>
+        <li><strong>Switching</strong> — Books guides you through opening balances and prior invoices in the existing review.</li>
+        <li><strong>Billing now</strong> — go straight to billing setup; a separate migration reminder stays on Overview and earlier records can be added later.</li>
+      </ul>
+      <div class="row">
+        {% if show_continue %}<button class="btn" type="submit" name="action" value="continue">Continue</button>{% endif %}
+        {% if show_back %}<button class="btn secondary" type="submit" name="action" value="back" formnovalidate>Back</button>{% endif %}
+        <button class="btn secondary" type="submit" name="action" value="exit">Save and exit</button>
+      </div>
+    </form>
+  {% elif step.key == "invoice_essentials" %}
+    <p class="muted">Choose defaults for future invoices. Issued invoices stay unchanged.</p>
+    <form method="post" id="guide-step-form" data-guide-step="invoice_essentials">{% csrf_token %}
+      <input type="hidden" name="revision" value="{{ revision }}">
+      <input type="hidden" name="invoice_fingerprint" value="{{ invoice_fingerprint }}">
+      <p><strong>Currency</strong> · {{ business.get_currency_display }} <span class="muted">Read-only for this book.</span></p>
+      <p>{{ step_form.default_payment_term.label_tag }}{{ step_form.default_payment_term }}
+        {% for error in step_form.default_payment_term.errors %}<span class="error" role="alert">{{ error }}</span>{% endfor %}
+        <span class="muted">You can override this for a customer, engagement or invoice.</span></p>
+      <p>{{ step_form.payment_to.label_tag }}{{ step_form.payment_to }}
+        {% for error in step_form.payment_to.errors %}<span class="error" role="alert">{{ error }}</span>{% endfor %}
+        <span class="muted">Shown near the bottom of your invoices. Keep sensitive account details out of printed instructions.</span></p>
+      <details>
+        <summary>Advanced settings (optional)</summary>
+        <p>{{ step_form.late_payment_wording.label_tag }}{{ step_form.late_payment_wording }}
+          {% for error in step_form.late_payment_wording.errors %}<span class="error" role="alert">{{ error }}</span>{% endfor %}
+          <span class="muted">Optional reviewed wording shown on invoices. Books never calculates or adds late fees automatically.</span></p>
+      </details>
+      <h3>Invoice numbering</h3>
+      <p>Next number · <strong>{{ numbering.next }}</strong>. Books has not reserved or used this number.</p>
+      {% if numbering.known_floor %}
+      <p><strong>Numbering conflict checked:</strong> records in this book already use numbers up to {{ numbering.known_floor_number }}, so new invoices continue from {{ numbering.next }}. Issued and archived invoices keep their own numbers.</p>
+      {% endif %}
+      {% if numbering.counter_ahead %}
+      <p><strong>Numbering conflict checked:</strong> the numbering counter for {{ numbering.year }} already stands at {{ numbering.counter_last }}, higher than the largest number found on records. Numbers up to that point are treated as used and will not be reused.</p>
+      {% endif %}
+      <p>Already sent invoices this year? <a href="{% url 'invoice_numbering_setup' %}" target="_blank" rel="noopener">Review invoice numbering in another tab</a> before issuing your next invoice.</p>
+      <div class="card" aria-label="Sample invoice preview">
+        <h3>Sample invoice</h3>
+        <p class="muted">Fictional customer and service. Your wording updates as you type.</p>
+        <div id="invoice-sample">
+          <div><strong>Invoice {{ numbering.next }}</strong> · {{ business.get_currency_display }} · number not reserved</div>
+          <div><strong>From</strong>
+            <div>{{ business.name }}</div>
+            <div{% if not business.postal_address %} hidden{% endif %}>{{ business.postal_address }}</div>
+            <div{% if not business.phone %} hidden{% endif %}>{% if business.phone %}Phone: {{ business.phone }}{% endif %}</div>
+            <div{% if not business.contact_details %} hidden{% endif %}>{{ business.contact_details }}</div>
+          </div>
+          <div><strong>Bill To</strong><div>{{ sample.customer }}</div></div>
+          <div>{{ sample.service }} · {{ sample.hours }} h × ${{ sample.rate }} = ${{ sample.amount }} (sample amounts)</div>
+          <div id="sample-payment"{% if not business.payment_to %} hidden{% endif %}>{% if business.payment_to %}Payment to: {{ business.payment_to }}{% endif %}</div>
+          <div>Payment terms: <span id="sample-terms-label">{{ business.get_default_payment_term_display }}</span></div>
+          <div id="sample-late"{% if not business.late_payment_wording %} hidden{% endif %}>{{ business.late_payment_wording }}</div>
+        </div>
+      </div>
+      <div class="row">
+        {% if show_continue %}<button class="btn" type="submit" name="action" value="continue">Continue</button>{% endif %}
+        {% if show_back %}<button class="btn secondary" type="submit" name="action" value="back" formnovalidate>Back</button>{% endif %}
+        <button class="btn secondary" type="submit" name="action" value="exit">Save and exit</button>
+      </div>
+    </form>
+  {% elif step.key == "first_client" %}
+    {% include "core/book_setup_customer.html" %}
+  {% elif step.key == "first_week" %}
+    {% include "core/book_setup_week.html" %}
+  {% elif step.key == "payment_account" %}
+    {% include "core/book_setup_account.html" %}
+  {% endif %}
+</section>
+{% else %}
+<section class="card" aria-labelledby="review-title">
+  <h2 id="review-title">Review and start</h2>
+  <p>{{ all_saved_text }} Nothing is lost if you leave; your progress is kept.</p>
+  <h3>Saved details</h3>
+  <ul>
+    {% for row in review.summary %}<li><strong>{{ row.label }}</strong> · {{ row.detail }}</li>{% endfor %}
+  </ul>
+  <p class="muted">Use Back to revisit any saved step; edits go through the same review as before.</p>
+  {% if review.skipped %}
+  <h3>Outstanding tasks</h3>
+  <ul>
+    {% for task in review.skipped %}<li>{{ task.label }} — <a href="{{ task.url }}" target="_blank" rel="noopener">{{ task.action }} in another tab</a></li>{% endfor %}
+  </ul>
+  {% endif %}
+  <h3>Your first Books backup</h3>
+  {% if review.backup.state == "saved" %}
+    <p>Books has recorded a first backup for this book. This does not mean a copy is stored off-site or that a restore was tested.</p>
+  {% elif review.backup.state == "unreadable" %}
+    <p class="caution" role="alert">A first-backup marker exists but its evidence cannot be read. Books did not change it. Ask your operator to check the backup record; the Overview reminder stays until readable evidence is recorded.</p>
+  {% else %}
+    <p>Books has not recorded a first backup yet. A Books backup is one private copy of this book's records and documents taken on your server. It is not an off-site copy and proves no restore; the Administrator manual covers keeping a copy somewhere else. The certificate recovery package is separate from this backup.</p>
+    <details>
+      <summary>Create first backup (operator instructions)</summary>
+      <p>Backups are an operator action on the server, outside this browser. Your operator runs this where the book lives:</p>
+      <p><code>server.py first-backup NEW-ABSOLUTE-PRIVATE-PATH</code></p>
+      <p class="muted">The path is a new, private, absolute directory outside the book storage — nothing is ever overwritten. Books pauses briefly while it copies, verifies the copy, and only then records the first-backup evidence. This browser cannot run the command, see server paths, or mark a backup as done. The Overview keeps a reminder until Books records a first backup.</p>
+      <a href="{% url 'help_center' %}#first" target="_blank" rel="noopener">Backup guidance in the manual</a>
+    </details>
+    {% if review.backup.state == "skipped" %}
+      <p class="muted">You chose Skip for now. The Overview keeps a backup reminder until your operator records a first Books backup.</p>
+    {% else %}
+      <form method="post">{% csrf_token %}
+        <input type="hidden" name="action" value="skip_backup">
+        <input type="hidden" name="revision" value="{{ revision }}">
+        <button class="btn secondary" type="submit">Skip for now</button>
+      </form>
+    {% endif %}
+  {% endif %}
+  <div class="row">
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="action" value="finish">
+      <input type="hidden" name="revision" value="{{ revision }}">
+      <button class="btn" type="submit">Finish setup</button>
+    </form>
+  </div>
+  <p class="muted">Finishing does not certify report coverage or recovery readiness, and it confirms no work hours.</p>
+</section>
+{% endif %}
+
+{% if not step_form %}
+<div class="row">
+  {% if show_continue %}
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="action" value="continue">
+    <input type="hidden" name="revision" value="{{ revision }}">
+    <button class="btn" type="submit">Continue</button>
+  </form>
+  {% endif %}
+  {% if show_back %}
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="action" value="back" formnovalidate>
+    <input type="hidden" name="revision" value="{{ revision }}">
+    <button class="btn secondary" type="submit">Back</button>
+  </form>
+  {% endif %}
+  <form method="post">{% csrf_token %}
+    <input type="hidden" name="action" value="exit">
+    <input type="hidden" name="revision" value="{{ revision }}">
+    <button class="btn secondary" type="submit">Save and exit</button>
+  </form>
+</div>
+{% endif %}
+<p class="help">Continue saves this step. Save and exit keeps your place on Overview.</p>
+
+{% if step_form %}
+<style>
+  #sender-preview div,#invoice-sample div{white-space:pre-line;overflow-wrap:anywhere}
+  #invoice-sample{display:grid;gap:12px}
+  #invoice-sample>div:first-child{color:var(--brand);border-bottom:1px solid var(--line);padding-bottom:10px}
+  #invoice-sample>div:nth-child(4){background:#f1f6fb;padding:12px;border-radius:8px;font-variant-numeric:tabular-nums}
+</style>
+<script>
+(function () {
+  "use strict";
+  var form = document.getElementById("guide-step-form");
+  if (!form) return;
+  var dirty = false;
+  // Each entry maps a form field id to [preview node id, label prefix].
+  // Nodes that belong to another step are simply absent and skipped.
+  var preview = {
+    id_name: ["preview-name", ""],
+    id_postal_address: ["preview-address", ""],
+    id_phone: ["preview-phone", "Phone: "],
+    id_contact_details: ["preview-contact", ""],
+    id_payment_to: ["sample-payment", "Payment to: "],
+    id_default_payment_term: ["sample-terms-label", ""],
+    id_late_payment_wording: ["sample-late", ""]
+  };
+  function refresh() {
+    const week = document.getElementById("week-preview");
+    if (week) {
+      const monday = form.elements.first_expected_week_start;
+      const start = monday.valueAsDate;
+      const label = document.getElementById("selected-week");
+      document.getElementById("week-availability").hidden = monday.value !== week.dataset.monday;
+      if (start && start.getUTCDay() === 1) {
+        const end = new Date(start);
+        end.setUTCDate(end.getUTCDate() + 6);
+        const fmt = new Intl.DateTimeFormat(undefined, {dateStyle:"medium",timeZone:"UTC"});
+        label.textContent = fmt.format(start) + " – " + fmt.format(end);
+      } else {
+        label.textContent = "Choose a Monday to see the dates for this week.";
+      }
+    }
+    for (var id in preview) {
+      var field = document.getElementById(id);
+      var node = document.getElementById(preview[id][0]);
+      if (!field || !node) continue;
+      var value;
+      if (field.tagName === "SELECT") {
+        // The chosen option's own label, never the raw stored code.
+        value = field.options[field.selectedIndex].text;
+      } else {
+        value = field.value.trim();
+      }
+      node.hidden = value === "";
+      // textContent only: owner-entered text can never inject markup.
+      node.textContent = preview[id][1] + value;
+    }
+  }
+  form.addEventListener("input", function () { dirty = true; refresh(); });
+  form.addEventListener("change", function () { dirty = true; refresh(); });
+  form.addEventListener("submit", function (event) {
+    var button = event.submitter;
+    if (dirty && button && (button.value === "back" || button.value === "skip")) {
+      if (!confirm("Discard your unsaved changes? Choose Cancel to keep editing.")) {
+        event.preventDefault();
+        return;
+      }
+    }
+    dirty = false;
+  });
+  window.addEventListener("beforeunload", function (event) {
+    if (dirty) { event.preventDefault(); event.returnValue = ""; }
+  });
+  refresh();
+})();
+</script>
+{% endif %}
+{% endif %}
+{% endblock %}

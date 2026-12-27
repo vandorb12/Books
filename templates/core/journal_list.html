@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% load money tz %}
+{% block title %}Journal{% endblock %}
+{% block content %}
+<h1>Journal</h1>
+<p class="muted">Every posted business entry, oldest first. This page is read-only:
+opening it never posts, confirms, corrects or changes anything. Amounts are exact.</p>
+
+<div class="caution">
+  <strong>Coverage is partial.</strong>
+  {% if current_anchors %}
+  The ledger is anchored by reviewed opening checkpoints:
+  {% for a in current_anchors %}{% if a.entry_id %}<a href="{% url 'journal_entry' a.entry_id %}">{{ a.account.name }}</a>{% else %}{{ a.account.name }} (reviewed zero balance, no journal line){% endif %} at {{ a.economic_date }}{% if a.revision > 1 %} (current revision of a reviewed reanchor){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}.
+  Activity before an anchor appears only where a reviewed backfill and its balance-only bridge were recorded.
+  {% else %}
+  No current reviewed opening checkpoint exists for any account, so no balance coverage claim applies.
+  {% endif %}
+  A balanced journal does not prove a complete year — coverage and reconciliation arrive with M6.
+  <a href="{% url 'opening_checkpoint' %}">Record or reanchor a reviewed opening checkpoint</a>
+  from a statement you verified; that guided page shows the exact effect before anything is recorded.
+  {% if pending %}
+  <strong>{{ pending|length }}</strong> confirmed receipt{{ pending|length|pluralize }} still need{{ pending|length|pluralize }} review before posting (see the review queue below).
+  {% endif %}
+</div>
+
+<form method="get" action="{% url 'journal' %}" style="margin-bottom:14px;">
+  <label for="account" style="display:inline-block;margin:0 8px 0 0;">Account</label>
+  <select id="account" name="account" style="width:auto;display:inline-block;padding:6px 10px;">
+    <option value="">All accounts</option>
+    {% for a in filter_accounts %}
+    <option value="{{ a.pk }}"{% if selected_account_pk == a.pk %} selected{% endif %}>{{ a.name }}</option>
+    {% endfor %}
+  </select>
+  <label for="date_from" style="display:inline-block;margin:0 8px 0 12px;">Economic date from</label>
+  <input type="date" id="date_from" name="date_from" value="{{ date_from }}" style="width:auto;display:inline-block;">
+  <label for="date_to" style="display:inline-block;margin:0 8px 0 12px;">to</label>
+  <input type="date" id="date_to" name="date_to" value="{{ date_to }}" style="width:auto;display:inline-block;">
+  <button type="submit" class="btn secondary" style="padding:6px 12px;">Apply filters</button>
+</form>
+
+<h2>Posted journal entries</h2>
+{% if rows %}
+<table>
+  <thead><tr><th>Economic date</th><th>Entry</th><th>Type</th><th>Reason</th><th>Debit total</th><th>Credit total</th><th>Recorded</th><th>Actor</th></tr></thead>
+  <tbody>
+    {% for r in rows %}
+    <tr>
+      <td>{{ r.economic_date }}</td>
+      <td><a href="{% url 'journal_entry' r.entry_id %}">#{{ r.entry_id }}</a></td>
+      <td>{{ r.type_label }}{% for badge in r.badges %} <span class="badge">{{ badge }}</span>{% endfor %}</td>
+      <td>{{ r.description }}</td>
+      <td>${{ r.debit_total|cents }}</td>
+      <td>${{ r.credit_total|cents }}</td>
+      <td>{{ r.recorded_at|localtime }}</td>
+      <td>{{ r.actor }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">Nothing posted yet under these filters. A journal entry appears only after a reviewed posting action; this page never creates one.</p>
+{% endif %}
+
+<h2>Control totals (trial balance diagnostic)</h2>
+<div class="card">
+  {% if diagnostic.balanced %}
+  <p><span class="badge">Balanced</span> Total debits <strong>${{ diagnostic.total_debit|cents }}</strong> = total credits <strong>${{ diagnostic.total_credit|cents }}</strong>.</p>
+  {% else %}
+  <div class="caution"><strong>Out of balance:</strong> total debits ${{ diagnostic.total_debit|cents }} vs total credits ${{ diagnostic.total_credit|cents }}. Report this to the owner before relying on any figure.</div>
+  {% endif %}
+  <p class="muted">Income (excluding balance-only entries): ${{ diagnostic.income_net_cents|cents }} &middot;
+    Expenses: ${{ diagnostic.expense_net_cents|cents }} &middot;
+    Balance-only opening/bridge entries, including their linked corrections and reversals: {{ diagnostic.balance_only_entry_count }}.
+    These totals are a ledger-integrity check, not a complete-year report.</p>
+  <table>
+    <thead><tr><th>Account</th><th>Category</th><th>Debits</th><th>Credits</th><th>Net</th></tr></thead>
+    <tbody>
+      {% for a in diagnostic.accounts %}
+      <tr>
+        <td>{{ a.code }} {{ a.label }}</td>
+        <td>{{ a.category }}</td>
+        <td>${{ a.debit_total|cents }}</td>
+        <td>${{ a.credit_total|cents }}</td>
+        <td>${{ a.net|cents }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2>Needs Review — confirmed receipts not yet posted</h2>
+<p class="muted">These confirmed receipts are <strong>pending, not posted</strong>: they are not in the ledger
+and are not counted in the control totals above. Nothing here posts automatically. A future posting
+action will require explicit reviewed component amounts and will show missing facts rather than guess.</p>
+{% if pending %}
+<table>
+  <thead><tr><th>Receipt</th><th>Received</th><th>Amount</th><th>Reviewed service</th><th>Reviewed reimbursement</th><th>Why it is not posted</th></tr></thead>
+  <tbody>
+    {% for p in pending %}
+    <tr>
+      <td><a href="{% url 'payment_detail' p.payment_id %}">Payment #{{ p.payment_id }}</a></td>
+      <td>{{ p.received_on|default:"not confirmed" }}</td>
+      <td>${{ p.amount_cents|cents }}</td>
+      <td>${{ p.reviewed_service_cents|cents }}</td>
+      <td>${{ p.reviewed_reimbursement_cents|cents }}</td>
+      <td>{% if p.postable %}<span class="badge">ready for a reviewed posting action</span>{% else %}<ul class="errorlist" style="margin:0;padding-left:16px;">{% for m in p.missing_facts %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">Nothing confirmed is waiting for review.</p>
+{% endif %}
+
+<h2>Confirmed receipts already in the ledger</h2>
+{% if posted_receipts %}
+<table>
+  <thead><tr><th>Receipt</th><th>Amount</th><th>Status</th></tr></thead>
+  <tbody>
+    {% for p in posted_receipts %}
+    <tr>
+      <td><a href="{% url 'payment_detail' p.payment_id %}">Payment #{{ p.payment_id }}</a></td>
+      <td>${{ p.amount_cents|cents }}</td>
+      <td><span class="badge">posted — see its entry above</span></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">No confirmed receipt has been posted to the ledger yet.</p>
+{% endif %}
+{% endblock %}

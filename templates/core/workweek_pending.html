@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Needs Confirmation</h1>
+<p class="muted">Hours only — no dollar amounts on this screen.</p>
+
+{% if setup_needed %}
+<div class="alert alert-warning">
+  <strong>Setup needed:</strong> The following engagements have no first expected week set.
+  Set a reviewed first Monday to begin seeing eligible weeks.
+  <ul>
+  {% for eng in setup_needed %}
+    <li>{{ eng.client.name }} — {{ eng.description }}:
+      <a href="{% url 'engagement_set_first_week' eng.pk %}">Set first week</a>
+    </li>
+  {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if groups %}
+  {% for eng_id, weeks in groups.items %}
+  <h2>{{ weeks.0.engagement.client.name }} — {{ weeks.0.engagement.description }}</h2>
+  <table>
+    <thead>
+      <tr><th>Week</th><th>Baseline</th><th>Adjustments</th><th>Effective</th><th>Holidays</th><th></th></tr>
+    </thead>
+    <tbody>
+    {% for ww in weeks %}
+      <tr>
+        <td>{{ ww.service_start_date|date:"Y-m-d" }} – {{ ww.service_end_date|date:"Y-m-d" }}</td>
+        <td>{{ ww.baseline_hours }} h</td>
+        <td>{{ ww.adjustment_total|floatformat:2 }} h</td>
+        <td><strong>{{ ww.effective_hours|floatformat:2 }} h</strong></td>
+        <td>
+          {% if ww.missing_years %}
+            <em class="warning">Calendar year not loaded ({{ ww.missing_years|join:", " }})</em>
+          {% endif %}
+          {% if ww.holidays %}
+            {% for date, name in ww.holidays %}
+              <em class="holiday">{{ date }} — {{ name }}</em><br>
+            {% endfor %}
+          {% else %}
+            —
+          {% endif %}
+        </td>
+        <td><a href="{% url 'workweek_detail' ww.pk %}">Open</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endfor %}
+{% else %}
+  <p>No weeks currently need confirmation.</p>
+{% endif %}
+
+<p><a href="{% url 'workweek_unbilled_list' %}">View unbilled work →</a></p>
+{% endblock %}

@@ -1,0 +1,73 @@
+<style>
+  .manuals {color:#1c2430; max-width:900px; margin:auto; font:16px/1.6 system-ui,sans-serif; overflow-wrap:anywhere}
+  .manuals h1 {font-size:28px; margin:0}
+  .manuals h2 {font-size:22px; margin:0 0 14px; line-height:1.35}
+  .manuals a {color:#0f5fa8; text-underline-offset:3px}
+  .manuals article,.manuals aside {background:white; border:1px solid #d8e0ea; border-radius:12px; margin:18px 0; padding:clamp(14px,4vw,32px); scroll-margin-top:16px}
+  .manuals article:target {border-color:#0f5fa8}
+  .manuals p {max-width:75ch}
+  .manuals pre {font:14px/1.5 monospace; background:#edf3f8; padding:14px; white-space:pre-wrap; overflow-wrap:anywhere}
+  .manuals small {color:#455d73; font-weight:600}
+  #find-topic {display:block; width:100%; box-sizing:border-box; border:1px solid #6986a1; border-radius:8px; font:inherit; padding:10px; margin:6px 0}
+  #topics {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr)); gap:8px 20px; padding:0; list-style:none}
+  #topics a {display:block; font-weight:600}
+  #topics li {border-top:1px solid #d8e0ea; padding:8px 0}
+  @media print {#find-controls,#topics,.manuals article>a {display:none} .manuals article {border:none; padding:0}}
+</style>
+<div class="manuals">
+  <aside id="contents" tabindex="-1" aria-label="Manual contents">
+    <h1>Books manuals</h1>
+    <div id="find-controls" hidden>
+      <label for="find-topic">Search both manuals on this device</label>
+      <input id="find-topic" type="search" autocomplete="off" spellcheck="false" maxlength="120"
+             placeholder="Try “paid twice” or “restore backup”">
+      <small id="matches" role="status"></small>
+    </div>
+    <noscript>Choose a topic below or use Find in your browser.</noscript>
+    <ul id="topics">
+{% for section in sections %}
+      <li><small>{{ section.audience }} manual</small><a href="#{{ section.anchor }}">{{ section.title }}</a></li>
+{% endfor %}
+    </ul>
+  </aside>
+{% for section in sections %}
+  <article id="{{ section.anchor }}" tabindex="-1" aria-labelledby="{{ section.anchor }}-heading">
+    <small>{{ section.audience }} manual</small>
+    <h2 id="{{ section.anchor }}-heading">{{ section.title }}</h2>
+{% for code, text in section.blocks %}
+      {% if code %}<pre><code>{{ text }}</code></pre>{% else %}<p>{{ text }}</p>{% endif %}
+{% endfor %}
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+{% endfor %}
+</div>
+<script>
+(() => {
+  const field = document.getElementById('find-topic');
+  const status = document.getElementById('matches');
+  const topics = document.getElementById('topics');
+  const entries = Array.from(topics.children, item => {
+    const link = item.querySelector('a');
+    const article = document.getElementById(link.hash.slice(1));
+    return {item, title: link.textContent.toLowerCase(), text: article.textContent.toLowerCase()};
+  });
+  function search() {
+    const phrase = field.value.toLowerCase().trim().replace(/[^a-z0-9]+/g, ' ').trim();
+    const terms = phrase.split(' ');
+    const matches = entries.filter(entry => terms.every(term => entry.text.includes(term)));
+    function score(entry) {
+      if (!phrase) return 0;
+      return Number(entry.title.includes(phrase)) * 10 + Number(entry.text.includes(phrase)) * 4
+        + terms.filter(word => entry.title.includes(word)).length;
+    }
+    matches.sort((a, b) => score(b) - score(a));
+    topics.replaceChildren(...matches.map(entry => entry.item));
+    status.textContent = matches.length
+      ? matches.length + (matches.length === 1 ? ' topic' : ' topics') + (phrase ? ' · Clear search to browse all' : '')
+      : 'No matches. Try fewer words or clear search to browse all topics.';
+  }
+  document.getElementById('find-controls').hidden = false;
+  field.addEventListener('input', search);
+  search();
+})();
+</script>

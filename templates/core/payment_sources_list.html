@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Payment sources</h1>
+<div class="card">
+  <p><a class="btn" href="{% url 'payment_source_create' %}">+ Add payment source</a></p>
+  <table>
+    <tr><th>Name</th><th>Ownership</th><th>Status</th><th>Actions</th></tr>
+    {% for s in payment_sources %}
+    <tr class="{% if not s.is_active %}inactive{% endif %}">
+      <td>{{ s.name }}</td>
+      <td>{{ s.get_ownership_display }}</td>
+      <td>{% if s.is_active %}<span class="badge">active</span>{% else %}<span class="badge off">inactive</span>{% endif %}</td>
+      <td>
+        <a href="{% url 'payment_source_update' s.pk %}">Edit</a> ·
+        <form method="post" action="{% url 'payment_source_toggle' s.pk %}" style="display:inline">
+          {% csrf_token %}<input type="hidden" name="toggle" value="1">
+          {% if s.is_active %}<button class="btn secondary" type="submit" style="padding:3px 10px;font-size:12px">Deactivate</button>{% else %}<button class="btn secondary" type="submit" style="padding:3px 10px;font-size:12px">Reactivate</button>{% endif %}
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="help">Ownership is a configuration hint (business / personal / other) for later posting rules — it is not itself a posting decision.</p>
+</div>
+{% endblock %}

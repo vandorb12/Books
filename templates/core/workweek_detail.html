@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% load tz l10n money %}
+{% block content %}
+<style>{% include 'core/week_help.css' %}</style>
+<div class="week-page">
+<div class="week-top"><div>
+<h1>Work Week: {{ ww.service_start_date }} – {{ ww.service_end_date }}</h1>
+<p><strong>{{ ww.engagement.client.name }}</strong> — {{ ww.engagement.description }}</p>
+</div>
+<button id="week-help" class="btn" type="button" aria-haspopup="dialog" aria-controls="week-panel" hidden>ⓘ Help</button>
+</div>
+{% include "core/_week_help.html" %}
+<div class="card">
+  <h2>This week's hours</h2>
+  <p><strong>{{ effective_hours|floatformat:2 }} hours</strong> · Status: <strong>{{ ww.get_status_display }}</strong></p>
+  <p class="help">Baseline (starting hours): {{ ww.baseline_hours|floatformat:2 }} h · Adjustments: {{ ww.adjustment_total|floatformat:2 }} h · Effective (current hours): {{ effective_hours|floatformat:2 }} h</p>
+  {% if invoice_allocation %}
+    <p><strong>Next step: open the invoice.</strong> This week is already held by an invoice. For an ordinary draft, remove the week there before editing it. For an issued invoice, use its correction flow.</p>
+    {% if invoice_allocation.invoice.status == 'draft' and not invoice_allocation.invoice.abandoned_at %}
+    <a class="btn" href="{% url 'invoice_draft_detail' invoice_allocation.invoice_id %}">Open invoice draft</a>
+    {% else %}<a class="btn" href="{% url 'invoice_detail' invoice_allocation.invoice_id %}">Open linked invoice</a>{% endif %}
+  {% elif legacy_covered %}
+    <p>This week is covered by a reviewed legacy invoice. Review its source evidence before changing billed work.</p>
+  {% elif ww.status == 'confirmed' %}
+    {% if effective_hours > 0 %}
+    <p><strong>Ready to bill.</strong> Add this week to an invoice, or reopen it below if its hours need changing.</p>
+    {% else %}<p>Confirmed with zero hours. There is no time to bill.</p>{% endif %}
+  {% elif ww.status == 'needs_confirmation' %}
+    <p><strong>Next: check the hours → make any changes → confirm this week.</strong> It will not be available to invoice until you confirm.</p>
+  {% elif ww.status == 'skipped' %}
+    <p><strong>This week is skipped.</strong> Reopen it below if you need to record work.</p>
+  {% endif %}
+  {% if ww.holidays %}
+  <p class="help"><strong>Holiday reminder:</strong> {% for date, name in ww.holidays %}{{ date }} — {{ name }}{% if not forloop.last %}; {% endif %}{% endfor %}. Hours are not reduced automatically.</p>
+  {% endif %}
+  {% if ww.missing_years %}<p class="help">No US federal holiday data is loaded for {{ ww.missing_years|join:", " }}. Check holidays yourself before confirming.</p>{% endif %}
+</div>
+{% if not invoice_allocation and not legacy_covered %}
+{% if ww.status == 'confirmed' %}
+<section class="card" aria-labelledby="change-hours-heading">
+  <h2 id="change-hours-heading">Need to change the hours?</h2>
+  <div id="change-hours-caution" class="caution"><strong>Caution — changing confirmed hours</strong>
+    <p>This returns the week to review. Confirm it again before billing. Earlier records are kept.</p>
+  </div>
+  <p>Give a reason, then click <strong>Change confirmed hours</strong> to open the editing controls. The hours stay the same until you save an adjustment.</p>
+  <form method="post" action="{% url 'workweek_correct' ww.pk %}">
+    {% csrf_token %}
+    {% with cmd=commands.correct %}{% include "core/_week_command.html" %}{% endwith %}
+    <label for="correction-reason">Why do the hours need changing?</label>
+    <textarea id="correction-reason" name="reason" rows="2" placeholder="e.g. two hours were entered incorrectly" aria-describedby="reopen-help" required>{{ correction_form.reason.value|default_if_none:"" }}</textarea>
+    {% for error in correction_form.reason.errors %}<p class="field-errors">{{ error }}</p>{% endfor %}
+    <p id="reopen-help" class="help">Your earlier confirmation and hours stay in History. You will change the hours below after reopening and confirm them again.</p>
+    <button type="submit" class="btn caution-action" aria-describedby="change-hours-caution">Change confirmed hours</button>
+  </form>
+  <p><a href="{% url 'invoice_draft_list' %}">Continue to invoices instead →</a></p>
+</section>
+{% elif ww.status == 'needs_confirmation' %}
+<form id="week-hours-form" data-current-hours="{{ effective_hours|unlocalize }}" method="post" action="{% url 'workweek_confirm' ww.pk %}">
+{% csrf_token %}
+{% with cmd=commands.confirm %}{% include "core/_week_command.html" %}{% endwith %}
+<section class="card" aria-labelledby="adjust-hours-heading">
+  <h2 id="adjust-hours-heading">1. Check and change hours</h2>
+  <p>If the current total above is correct, go straight to confirmation. Otherwise add the difference below.</p>
+    {% if daily_entry_available %}
+    <p><a class="btn secondary" href="{% url 'workweek_daily_entry' ww.pk %}">Enter this week's hours day by day</a></p>
+    <p class="help">Day entry changes this week only. The engagement's usual hours and every other week keep their own confirmation.</p>
+    {% endif %}
+    {{ adj_form.as_p }}
+    {% if adj_form.hour_prices %}
+      {{ adj_form.hour_prices|json_script:"correction-prices" }}
+      <p id="correction-amount" aria-live="polite"></p>
+    {% endif %}
+    <datalist id="adjustment-categories"><option value="Vacation"><option value="Sick / Personal"><option value="PTO / Other"><option value="Other"></datalist>
+</section>
+<section class="card" aria-labelledby="confirm-week-heading">
+  <h2 id="confirm-week-heading">2. Confirm the hours</h2>
+  <div class="card" id="hours-preview" aria-live="polite" aria-atomic="true">
+    <p>Current saved hours: <strong>{{ effective_hours|floatformat:2 }}</strong></p>
+    <p>Your unsaved adjustment: <strong id="hours-change">0.00</strong></p>
+    <p>Hours after saving: <strong id="hours-result">{{ effective_hours|floatformat:2 }}</strong></p>
+    <p id="hours-guidance" class="help">Empty adjustment fields confirm the current hours. Entered changes are saved together with confirmation.</p>
+  </div>
+  <button id="confirm-hours" type="submit" class="btn" formnovalidate aria-describedby="hours-guidance">Save entered changes and confirm</button>
+  <p class="help">Want to check the saved total first? Save the adjustment only, then confirm when you are ready.</p>
+  <button id="save-hours-only" aria-describedby="hours-guidance" type="submit" class="btn secondary" formaction="{% url 'workweek_add_adjustment' ww.pk %}">Save adjustment only</button>
+  <noscript><p>The live preview needs JavaScript. Saving still checks your entries and confirms the resulting hours; empty fields confirm the current total.</p></noscript>
+</section>
+</form>
+<script>{% include 'core/workweek_hours.js' %}</script>
+{% elif ww.status == 'skipped' %}
+<h2>Reopen this skipped week</h2>
+<form method="post" action="{% url 'workweek_reopen' ww.pk %}">{% csrf_token %}{% with cmd=commands.reopen %}{% include "core/_week_command.html" %}{% endwith %}{{ reopen_form.as_p }}<button type="submit" class="btn">Reopen</button></form>
+{% endif %}
+{% endif %}
+<p>{% if calendar_return_url %}<a href="{{ calendar_return_url }}">&larr; Work calendar</a>{% else %}<a href="{% url 'work_calendar' %}">&larr; Work calendar</a>{% endif %} · <a href="{% url 'workweek_unbilled_list' %}">← Back to Unbilled Work</a> · <a href="{% url 'workweek_pending_list' %}">Needs Confirmation</a></p>
+{% if ww.status == 'needs_confirmation' and not invoice_allocation and not legacy_covered %}
+<details>
+  <summary>Skip this week instead</summary>
+  <p>Skipping discards unsaved entries above. To record a completed week with no billable work, adjust it to zero hours and confirm instead.</p>
+  <form method="post" action="{% url 'workweek_skip' ww.pk %}">{% csrf_token %}{% with cmd=commands.skip %}{% include "core/_week_command.html" %}{% endwith %}<label for="skip-reason">Reason (optional)</label><input id="skip-reason" type="text" name="reason" value="{{ skip_reason|default_if_none:"" }}"><button type="submit" class="btn secondary">Skip</button></form>
+</details>
+{% endif %}
+<details>
+  <summary>Saved adjustments ({{ adjustments|length }})</summary>
+  {% if adjustments %}<table>
+    <thead><tr><th>Date</th><th>Category</th><th>Hours</th><th>Note</th><th>Entered</th><th>Saved from</th></tr></thead>
+    <tbody>{% for adj in adjustments %}<tr><td>{{ adj.activity_day|default_if_none:"Day unknown" }}{% if adj.reviewed_rate_id %} · ${{ adj.reviewed_cents|cents }}/h{% if adj.reviewed_weekend %} (weekend){% endif %}{% endif %}</td><td>{{ adj.category }}</td><td>{{ adj.hours|floatformat:2 }}</td><td>{{ adj.note|default:"—" }}</td><td>{{ adj.created_at|localtime|date:"Y-m-d H:i" }}</td><td>{{ adj.attribution }}</td></tr>{% endfor %}</tbody>
+  </table>{% else %}<p>No adjustments.</p>{% endif %}
+  <p class="help">"Saved from" shows the short audit reference of the sign-in that saved the row, plus the optional browser name chosen at that sign-in. A row saved by an invoice correction also names that correction. Two sign-ins at the same time, even with the same browser name, get different references. It is context only: it never grants or denies anything, and it is not written to invoices or book exports. Records saved before audit receipts existed say attribution was not recorded.</p>
+</details>
+<details>
+  <summary>History ({{ events|length }})</summary>
+  {% if ww.confirmed_at %}<p>Last confirmed: {{ ww.confirmed_at|localtime|date:"Y-m-d H:i" }}</p>{% endif %}
+  {% if events %}<table>
+    <thead><tr><th>When</th><th>Action</th><th>By</th><th>Old → New</th><th>Hours</th><th>Reason</th><th>Saved from</th></tr></thead>
+    <tbody>{% for ev in events %}<tr><td>{{ ev.timestamp|localtime|date:"Y-m-d H:i" }}</td><td>{{ ev.get_action_display }}</td><td>{{ ev.actor }}</td><td>{{ ev.old_status|default:"—" }} → {{ ev.new_status|default:"—" }}</td><td>{{ ev.old_effective_hours|floatformat:2|default:"—" }} → {{ ev.new_effective_hours|floatformat:2|default:"—" }}</td><td>{{ ev.reason|default:"—" }}</td><td>{{ ev.attribution }}</td></tr>{% endfor %}</tbody>
+  </table>{% else %}<p>No events yet.</p>{% endif %}
+  <p class="help">Each accepted action records the account that ran it and, for sign-ins that recorded one, the browser context it came from. Older history keeps the actor it already recorded.</p>
+</details>
+</div>
+<script>{% include 'core/week_help.js' %}</script>
+{% endblock %}

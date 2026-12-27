@@ -1,0 +1,110 @@
+{% load money tz report_dates %}
+{% comment %}
+Shared scope + coverage header for every M7-002 ledger report (M0_REPORTS:
+"Each report shows its date range, basis, included accounts, and
+history/reconciliation coverage"). Read-only: no control here posts anything.
+
+M11-001 (M11_TICKETS 001): the two accepted scope shapes are offered as a
+choice and the scope the page actually applied is named outright, readable and
+ISO together. The accepted request rules are unchanged (core.report_scope still
+refuses a request it would have to guess at, and core.report_views still falls
+back to the derived default window); what changed is that a fallback is now
+labelled as the default scope instead of passing as the owner's own dates.
+{% endcomment %}
+
+<style>
+  main { overflow-wrap:anywhere }
+  .report-scroll { overflow-x:auto; margin-bottom:1rem }
+  .report-scroll table { overflow-wrap:normal }
+  #report-scope fieldset { min-width:0 }
+  #report-scope input:disabled { opacity:.55 }
+  @media print { .report-scroll { overflow:visible } }
+</style>
+<form id="report-scope" method="get" style="margin-bottom:14px;">
+  <fieldset style="border:1px solid #d8e0ea;border-radius:10px;padding:12px 14px;margin:0;">
+    <legend style="font-weight:600;padding:0 6px;">Report scope</legend>
+    <div role="radiogroup" aria-label="Scope type" style="display:flex;gap:8px 18px;flex-wrap:wrap;">
+      {% for mode in scope_modes %}
+      <label style="display:inline-flex;align-items:center;gap:6px;font-weight:600;margin:6px 0 0;">
+        <input type="radio" name="scope_mode" value="{{ mode.value }}"
+               {% if scope_state.mode == mode.value %}checked{% endif %}>
+        <span>{{ mode.label }} <span class="muted" style="font-weight:400;">({{ mode.includes }})</span></span>
+      </label>
+      {% endfor %}
+    </div>
+    <div class="row" style="margin-top:4px;">
+      <div>
+        <label for="start" style="margin:8px 0 4px;">From</label>
+        <input type="date" id="start" name="start" value="{{ scope.start }}" style="width:auto;display:inline-block;">
+      </div>
+      <div>
+        <label for="end" style="margin:8px 0 4px;">Through</label>
+        <input type="date" id="end" name="end" value="{{ scope.end }}" style="width:auto;display:inline-block;">
+      </div>
+      <div>
+        <label for="as_of" style="margin:8px 0 4px;">Cutoff date</label>
+        <input type="date" id="as_of" name="as_of" value="{{ scope.as_of }}" style="width:auto;display:inline-block;">
+      </div>
+      <div style="align-self:flex-end;">
+        <button type="submit" class="btn secondary" style="padding:6px 12px;">Apply scope</button>
+      </div>
+    </div>
+    <p class="help" style="margin:10px 0 0;">
+      Use a range for activity or a cutoff for balances on one date.
+      <noscript>Clear the dates you aren't using before applying.</noscript>
+    </p>
+  </fieldset>
+</form>
+<script>
+(() => {
+  const form = document.getElementById('report-scope');
+  function syncDates() {
+    const cutoff = form.elements.scope_mode.value === 'as_of';
+    for (const field of form.querySelectorAll('input[type=date]')) {
+      field.disabled = (field.name === 'as_of') !== cutoff;
+      field.required = !field.disabled;
+    }
+  }
+  form.addEventListener('change', syncDates);
+  window.addEventListener('pageshow', syncDates);
+  syncDates();
+})();
+</script>
+
+{% include "core/_scope_state.html" %}
+{% if not report.request.business_accounts and not report.request.personal_funding_accounts %}
+<p class="card"><strong>No account statements to check in this scope.</strong>
+  A “Complete” label here means Books found no gaps among the accounts included.
+  Earlier records and opening balances may still be missing.</p>
+{% endif %}
+
+{% if report_landing %}
+{% comment %}M11-002: the question-first landing (scope shortcuts and cards) sits
+between the scope statement and the coverage detail, and only on the Reports
+landing — core.report_index is the only view that sets report_landing.{% endcomment %}
+{% include "core/report_landing_cards.html" %}
+{% endif %}
+
+<div class="card">
+  <p class="muted" style="margin-top:0;">
+    <strong>basis:</strong> {{ report.request.basis }}
+    &middot; <strong>timezone:</strong> {{ report.request.timezone }}
+    &middot; <strong>generated:</strong> {{ report.request.generation_time }} (UTC)
+    {% if report.request.knowledge_as_of %}&middot; <strong>reading what was recorded through:</strong> {{ report.request.knowledge_as_of }} (UTC){% endif %}
+  </p>
+  <p class="muted" style="margin-top:0;">
+    <strong>Business accounts in scope:</strong>
+    {% for a in report.request.business_accounts %}{{ a.ledger_code }} {{ a.name }}{% if not forloop.last %}, {% endif %}{% empty %}none{% endfor %}.
+    {% if report.request.personal_funding_accounts %}
+    <br><strong>Personal accounts that carried business activity</strong> (shown only as owner contribution/draw, never as business balances):
+    {% for a in report.request.personal_funding_accounts %}{{ a.name }} ({{ a.type }}){% if not forloop.last %}, {% endif %}{% endfor %}.
+    {% endif %}
+    {% if report.request.personal_excluded_accounts %}
+    <br><strong>Personal accounts excluded entirely:</strong>
+    {% for a in report.request.personal_excluded_accounts %}{{ a.name }} ({{ a.type }}){% if not forloop.last %}, {% endif %}{% endfor %}.
+    {% endif %}
+  </p>
+  <p class="muted">{{ report.request.scope_note }}</p>
+</div>
+
+{% include "core/_report_notices.html" %}

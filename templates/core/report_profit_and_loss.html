@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% load money tz %}
+{% block title %}Profit and loss{% endblock %}
+{% block content %}
+<h1>Profit and loss — cash basis</h1>
+<p class="muted">Confirmed receipts less confirmed business expenses, by economic (payment/receipt) date.
+An issued but unpaid invoice is <strong>not</strong> revenue here: it belongs to the operational receivables
+view. This is a management cash-basis result, not a tax return.</p>
+
+{% include "core/_report_shell.html" %}
+
+<div class="card">
+  <div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+    <thead><tr><th></th><th>Amount</th></tr></thead>
+    <tbody>
+      <tr><td>Income (cash basis)</td><td>${{ report.income_total_cents|cents }}</td></tr>
+      <tr><td>Expenses (cash basis)</td><td>${{ report.expense_total_cents|cents }}</td></tr>
+      <tr><td><strong>Net result</strong></td><td><strong>${{ report.net_income_cents|cents }}</strong></td></tr>
+    </tbody>
+  </table>
+</div>
+</div>
+
+<h2>Income</h2>
+{% if report.income %}
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Account</th><th>Debits</th><th>Credits</th><th>Net</th><th>Entries</th></tr></thead>
+  <tbody>
+    {% for a in report.income %}
+    <tr>
+      <td><a href="{% url 'report_account_detail' a.code %}?{{ report_query }}">{{ a.code }} {{ a.label }}</a></td>
+      <td>${{ a.debit_cents|cents }}</td>
+      <td>${{ a.credit_cents|cents }}</td>
+      <td>${{ a.net_cents|cents }}</td>
+      <td>{% for entry_id in a.entry_ids %}<a href="{% url 'journal_entry' entry_id %}">#{{ entry_id }}</a> {% endfor %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">No confirmed cash-basis receipt has been posted in this window.</p>
+{% endif %}
+
+<h2>Expenses</h2>
+{% if report.expense %}
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Account</th><th>Debits</th><th>Credits</th><th>Net</th><th>Entries</th></tr></thead>
+  <tbody>
+    {% for a in report.expense %}
+    <tr>
+      <td><a href="{% url 'report_account_detail' a.code %}?{{ report_query }}">{{ a.code }} {{ a.label }}</a></td>
+      <td>${{ a.debit_cents|cents }}</td>
+      <td>${{ a.credit_cents|cents }}</td>
+      <td>${{ a.net_cents|cents }}</td>
+      <td>{% for entry_id in a.entry_ids %}<a href="{% url 'journal_entry' entry_id %}">#{{ entry_id }}</a> {% endfor %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted">A linked refund appears as a credit on the expense account and reduces that account's net
+exactly; nothing is silently netted out of the report.</p>
+{% else %}
+<p class="muted">No confirmed business expense has been posted in this window.</p>
+{% endif %}
+
+<h2>Monthly results over the same filters</h2>
+{% if report.monthly %}
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Month</th><th>Income</th><th>Expenses</th><th>Net</th><th>Entries counted</th></tr></thead>
+  <tbody>
+    {% for m in report.monthly %}
+    <tr>
+      <td>{{ m.month }}</td>
+      <td>${{ m.income_cents|cents }}</td>
+      <td>${{ m.expense_cents|cents }}</td>
+      <td>${{ m.net_cents|cents }}</td>
+      <td>{{ m.entry_ids|length }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">Nothing posted in this window to summarize by month.</p>
+{% endif %}
+
+<h2>Excluded from this report — and by how much</h2>
+<p class="muted">Every excluded group is named with its movement inside this window and with the cumulative
+position it carries through the window end, so the exclusion is auditable rather than invisible. The window
+totals are judged by the window coverage scope; the cumulative columns are judged by the cumulative-history
+coverage scope shown above.</p>
+{% if report.excluded %}
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Account</th><th>Period debits</th><th>Period credits</th><th>Cumulative debits</th><th>Cumulative credits</th><th>Why it is excluded</th><th>Entries</th></tr></thead>
+  <tbody>
+    {% for a in report.excluded %}
+    <tr>
+      <td><a href="{% url 'report_account_detail' a.code %}?{{ report_query }}">{{ a.code }} {{ a.label }}</a></td>
+      <td>${{ a.period_debit_cents|cents }}</td>
+      <td>${{ a.period_credit_cents|cents }}</td>
+      <td>${{ a.cumulative_debit_cents|cents }}</td>
+      <td>${{ a.cumulative_credit_cents|cents }}</td>
+      <td>{{ a.reason }}</td>
+      <td>{% for entry_id in a.entry_ids %}<a href="{% url 'journal_entry' entry_id %}">#{{ entry_id }}</a> {% endfor %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">No transfer, owner-flow, card-settlement, opening or client-credit movement occurred in this window.</p>
+{% endif %}
+
+<h2>How to read this report</h2>
+<div class="card">
+  <ul style="margin:0;padding-left:18px;">
+    {% for claim, text in report.claims.items %}
+    <li>{{ text }}</li>
+    {% endfor %}
+  </ul>
+</div>
+
+<p class="muted"><a href="{% url 'reports' %}?{{ report_query }}">Back to Reports</a> &middot;
+<a href="{% url 'report_trial_balance' %}?{{ report_query }}">Trial balance</a> &middot;
+<a href="{% url 'report_cash_movement' %}?{{ report_query }}">Cash movement</a></p>
+{% endblock %}

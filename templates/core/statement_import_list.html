@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Statement imports{% endblock %}
+{% block content %}
+<h1>Statement imports</h1>
+<div class="card">
+  <p><a class="btn" href="{% url 'statement_import_stage' %}">+ Stage a statement CSV</a></p>
+  <table>
+    <tr><th>File</th><th>Account</th><th>Bytes</th><th>Actor</th><th>Staged</th><th>File errors</th><th>Actions</th></tr>
+    {% for import in imports %}
+    <tr>
+      <td>{{ import.original_filename }}</td>
+      <td>{{ import.profile.account.name }}</td>
+      <td>{{ import.byte_length }}</td>
+      <td>{{ import.actor }}</td>
+      <td>{{ import.created_at|date:"Y-m-d H:i" }}</td>
+      <td>{% if import.file_errors %}<span class="badge off">recorded with errors</span>{% else %}<span class="badge">none</span>{% endif %}</td>
+      <td>
+        <a href="{% url 'statement_import_detail' import.pk %}">Detail</a> ·
+        <a href="{% url 'statement_import_download' import.pk %}">Download original</a>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="7">No statement files have been staged yet.</td></tr>
+    {% endfor %}
+  </table>
+  {% if truncated %}<p class="help">Showing the {{ imports|length }} most recent of {{ total }} imports.</p>{% endif %}
+  <p class="help">Staging saves the file without changing your balances. Open an import to review its rows and check for duplicates before adding them to the register.</p>
+</div>
+{% endblock %}

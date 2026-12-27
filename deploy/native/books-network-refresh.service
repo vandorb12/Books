@@ -1,0 +1,26 @@
+[Unit]
+Description=Refresh Books private network addresses
+After=books.service
+ConditionPathExists=/var/lib/books-network/approvals.json
+
+# M12-009 round B (DEC-NET-003, DEC-NET-008): the periodic root-side refresh. This unit sets no
+# service user, so the fixed-path ExecStart runs service_boot.py refresh as root: it reruns the same
+# locked preparation books.service uses (approved pair matching, the absence-period stamps, this
+# installation's CA), persists last-seen stamps for a quiet but connected network, and only when
+# the published listener or serving leaf actually changed arranges one systemctl --no-block
+# try-restart books.service after releasing the preparation lock, so the service reruns
+# preparation, start and host checks. A lost last route or an expired approval fails closed: the
+# listener is removed and the arranged restart stays failing, and books.service's own
+# RestartSec=10s retries resume service when the network returns or an operator reapproves.
+# Unchanged inputs, pending routes, a transient discovery failure and a missing control record
+# never restart anything; a recorded maintenance hold defers the reload and the book stays
+# frozen. The ConditionPathExists keeps a proxy or not-yet-initialized installation untouched.
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3.12 -I -B -S /opt/books/service_boot.py refresh
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/books-network /run/books-network

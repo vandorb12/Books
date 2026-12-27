@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Expenses{% endblock %}
+{% block content %}
+<h1>Expense captures</h1>
+<p class="muted">
+  Quick capture first, review later. A capture is a durable source record: it
+  stays in <strong>Needs Review</strong> until you confirm its details, and it
+  never posts to the books by itself. A business purpose is recorded at
+  capture; category, payment source, and a receipt can all be added after
+  capture. Captures carried over from older client purchases may still be
+  missing facts, and those are listed on their detail page. A confirmed expense
+  also comes back here when something recorded later — a vendor refund, a
+  correction, a purchase that cannot be billed yet — leaves a decision open:
+  the review you confirmed stands, and the open decision is named on its row.
+</p>
+<p><a class="btn" href="{% url 'expense_capture_create' %}">+ Capture an expense</a></p>
+
+{% if filter_state.active %}
+<div class="caution" data-filtered-review="1">
+  <strong>Showing only the expense captures named by the report notice.</strong>
+  {% if filter_state.matched_count %}{{ filter_state.matched_count }} matching capture(s) are shown below out of {{ filter_state.total_count }} recorded; the rest of the expense queue is unchanged.{% else %}No matching expense capture is recorded now.{% endif %}
+  {% if filter_state.return_url %}Opening this filtered view changed nothing; it did not confirm, post, apply or clear any warning. <a href="{{ filter_state.return_url }}">Return to the report with its dates unchanged</a>{% endif %}
+  {% if filter_state.missing_count %}<p class="muted" style="margin:4px 0 0;">{{ filter_state.missing_count }} named capture(s) ({{ filter_state.missing_ids|join:", " }}) are not recorded now; they may have been resolved or removed, or the report notice may be stale. They are not invented or shown.</p>{% endif %}
+  {% if filter_state.malformed %}<p class="muted" style="margin:4px 0 0;">Some filter values were unreadable and were ignored; only readable capture ids are shown.</p>{% endif %}
+  {% if filter_state.no_valid_ids %}<p class="muted" style="margin:4px 0 0;">The filter did not name any readable capture id, so no captures are shown rather than showing the whole queue.</p>{% endif %}
+</div>
+{% endif %}
+
+{% if needs_review_count %}
+<h2>Needs Review <span class="badge">{{ needs_review_count }}</span></h2>
+{% else %}
+<p class="muted">Nothing in Needs Review right now.</p>
+{% endif %}
+
+{% if billing_review_count or billing_blocked_count %}
+<div class="caution">
+  {% if billing_review_count %}
+  <strong>{{ billing_review_count }}</strong> reviewed expense{{ billing_review_count|pluralize }}
+  {{ billing_review_count|pluralize:"carry,carries" }} a recorded vendor refund that
+  touches already-issued client billing. The refund is recorded; the client money is
+  not adjusted by it, and the client side is handled on that invoice's payment page.
+  {% endif %}
+  {% if billing_blocked_count %}
+  <strong>{{ billing_blocked_count }}</strong> linked client purchase{{ billing_blocked_count|pluralize }}
+  cannot be billed yet. Each one is named with the reason below and stays in this
+  queue until the refund or split behind it is reviewed.
+  {% endif %}
+  Nothing here has changed the books.
+</div>
+{% endif %}
+
+{% if rows %}
+<div style="overflow-x:auto;">
+<table>
+  <thead>
+    <tr><th>Date</th><th>Vendor</th><th>Description</th><th>Amount</th><th>Category</th><th>Payment source</th><th>Receipt</th><th>Vendor refunds</th><th>Status</th></tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr{% if row.review_item %} class="needs-review"{% endif %}>
+      <td><a href="{% url 'expense_capture_detail' row.capture.pk %}">{{ row.capture.capture_date|date:"Y-m-d" }}</a></td>
+      <td>{{ row.capture.vendor|default:"—" }}</td>
+      <td>{{ row.capture.description|default:"—" }}</td>
+      <td>${{ row.capture.amount_cents|cents }}</td>
+      <td>{{ row.capture.category.name|default:"—" }}</td>
+      <td>{% if row.capture.payment_source %}{{ row.capture.payment_source.name }}{% elif row.capture.funding_account %}{{ row.capture.funding_account.name }}{% else %}<span class="muted">—</span>{% endif %}</td>
+      <td>{% if row.capture.has_current_evidence %}attached{% else %}<span class="muted">none</span>{% endif %}</td>
+      <td>
+        {% if row.refund_count %}
+          ${{ row.refunded_cents|cents }}
+          <span class="muted">({{ row.refund_count }} refund{{ row.refund_count|pluralize }})</span>
+          {% if row.billing_review_required %}<br><span class="badge off">billing review</span>{% endif %}
+        {% else %}
+          <span class="muted">—</span>
+        {% endif %}
+      </td>
+      <td>
+        {% if row.review_item and row.capture.review_status != 'needs_review' %}
+          <span class="badge off">Needs Review</span>
+          <span class="badge">reviewed</span>
+          <span class="muted">— something recorded after the review left an open decision</span>
+        {% else %}
+          <span class="badge{% if row.capture.review_status == 'needs_review' %} off{% endif %}">{{ row.capture.get_review_status_display }}</span>
+        {% endif %}
+        {% if row.capture.linked_purchase %}<span class="badge">client purchase</span>{% endif %}
+        {% if row.blocked_reason %}<br><span class="badge off">billing blocked</span> <a href="{% url 'purchase_detail' row.capture.linked_purchase.pk %}">see why</a>{% endif %}
+        {% if row.issued_billing %}<br><span class="muted">billed on {% for b in row.issued_billing %}{{ b.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{% if billing_blocked_count %}
+<h2>Blocked from billing <span class="badge off">{{ billing_blocked_count }}</span></h2>
+{% for row in rows %}{% if row.blocked_reason %}
+<p class="caution">{{ row.blocked_reason }}</p>
+{% endif %}{% endfor %}
+<p class="help">A blocked purchase is still your purchase: it is not deleted, not hidden, and not silently reduced. Open the capture or the purchase to see the recorded refund or corrected split behind it.</p>
+{% endif %}
+
+<p class="muted">{{ total_count }} capture{{ total_count|pluralize }} total{% if refunded_count %} · {{ refunded_count }} with recorded vendor refunds{% endif %}{% if filter_state.active %} (filtered from {{ all_total_count }} recorded){% endif %}.</p>
+{% else %}
+{% if filter_state.active %}
+<p class="muted">No expense capture named by the report notice is present in the queue now. Return to the report to see its current coverage notice.</p>
+{% else %}
+<p class="muted">No expense captures yet. Use “Capture an expense” to record one now and review it later.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load money %}
+{% block content %}
+<h1>Personal Vehicle Mileage</h1>
+{% if rate_pending %}
+<div class="alert alert-info">
+  <strong>Rate pending (OPEN-MILE-001):</strong> A client billing rate has not been approved.
+  Trip miles are captured and tracked, but no billable amount is computed.
+  A missing rate is an explicit blocked subfeature, not zero dollars.
+</div>
+{% endif %}
+
+<p><a href="{% url 'mileage_trip_create' %}" class="btn">+ Capture a trip</a></p>
+
+{% if groups %}
+{% for group in groups %}
+<h2>{{ group.client.name }}</h2>
+<table>
+  <thead><tr><th>Date</th><th>Route</th><th>Miles</th><th>Status</th><th>Rate</th></tr></thead>
+  <tbody>
+    {% for t in group.trips %}
+    <tr>
+      <td><a href="{% url 'mileage_trip_detail' t.pk %}">{{ t.trip_date|date:"Y-m-d" }}</a></td>
+      <td>{{ t.start_location|truncatechars:30 }} → {{ t.destination|truncatechars:30 }}</td>
+      <td>{{ t.entered_miles }} mi</td>
+      <td><span class="badge">{{ t.billing_status }}</span></td>
+      <td>{% if rate_pending %}<span class="badge off">Rate pending</span>{% else %}${{ t.rate|cents }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endfor %}
+{% else %}
+<p class="muted">No mileage trips captured yet.</p>
+{% endif %}
+
+<p class="muted">{{ total_count }} trip(s) total. Purchases and rental-car expenses are tracked separately under <a href="{% url 'purchase_list' %}">Purchases</a>.</p>
+{% endblock %}

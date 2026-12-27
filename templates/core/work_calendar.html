@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% load l10n %}
+{% block content %}
+<style>{% include 'core/work_calendar.css' %}</style>
+<div class="cal-head">
+  <div>
+    <h1>Work calendar</h1>
+    {% if view == 'month' %}<p class="muted">{{ month_start|date:"F Y" }}</p>
+    {% elif view == 'week' %}<p class="muted">{{ week_start|date:"M j" }} – {{ week_end|date:"M j, Y" }}</p>
+    {% else %}<p class="muted">{{ sel_date|date:"l, F j, Y" }}</p>{% endif %}
+  </div>
+  <div class="cal-switch" role="group" aria-label="Calendar view">
+    {% for tab in view_tabs %}
+    <a class="{% if tab.name == view %}on{% endif %}" href="{{ tab.url }}" aria-current="{% if tab.name == view %}true{% endif %}">{{ tab.name|capfirst }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+<nav class="cal-nav" aria-label="Calendar periods">
+  <a href="{{ nav.prev }}">&larr; Previous {{ view }}</a>
+  <a href="{{ nav.today }}">Today</a>
+  <a href="{{ nav.next }}">Next {{ view }} &rarr;</a>
+</nav>
+
+<form method="get" action="{{ base_url }}" class="cal-filters">
+  <input type="hidden" name="date" value="{{ sel_date|date:'Y-m-d' }}">
+  <input type="hidden" name="view" value="{{ view }}">
+  {% if view == 'month' %}<input type="hidden" name="mode" value="{{ mode }}">{% endif %}
+  <label>Client
+    <select name="client">
+      <option value="">All clients</option>
+      {% for c in clients %}<option value="{{ c.pk }}"{% if c.pk == client_id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Engagement
+    <select name="engagement">
+      <option value="">All engagements</option>
+      {% for e in engagements %}<option value="{{ e.pk }}"{% if e.pk == engagement_id %} selected{% endif %}>{{ e.client.name }} — {{ e.description }}</option>{% endfor %}
+    </select>
+  </label>
+  <button class="btn secondary" type="submit">Apply filters</button>
+</form>
+
+{% if view == 'month' %}
+<div class="cal-mode" role="group" aria-label="Month totals">
+  {% for m in month_modes %}
+  <a class="{% if m.key == mode %}on{% endif %}" href="{{ m.url }}"{% if m.key == mode %} aria-current="true"{% endif %}>{{ m.label }}</a>
+  {% endfor %}
+</div>
+<p class="cal-summary">
+  <strong{% if mode == 'worked' %} class="cal-primary"{% endif %}>{{ summary.worked|floatformat:2 }} h</strong> worked in {{ month_start|date:"F" }}
+  &nbsp;·&nbsp; <strong{% if mode == 'billing' %} class="cal-primary"{% endif %}>{{ summary.assigned|floatformat:2 }} h</strong> for {{ month_start|date:"F" }} billing
+  {% if summary.proposed %}&nbsp;·&nbsp; {{ summary.proposed|floatformat:2 }} h proposed{% endif %}
+  {% if summary.undated %}&nbsp;·&nbsp; {{ summary.undated|floatformat:2 }} h without daily evidence{% endif %}
+  {% if summary.missing %}&nbsp;·&nbsp; {{ summary.missing }} expected week{{ summary.missing|pluralize }} with no record{% endif %}
+</p>
+<p class="help">{{ mode_explainer }}</p>
+{% if summary.cross_note %}<p class="help cal-cross">{{ summary.cross_note }}</p>{% endif %}
+
+{% if invoices %}
+<h2 class="cal-invoices-head">Invoices for this month's work</h2>
+{% for inv in invoices %}
+<div class="cal-invoice">
+  <span class="cal-status cal-{{ inv.status_key }}">{{ inv.status_label }}</span>
+  <span>{{ inv.invoice.client.name }}{% if inv.invoice.number %} · {{ inv.invoice.number }}{% endif %}</span>
+  <span>{{ inv.detail }}</span>
+  <a href="{{ inv.url }}">{{ inv.label }} &rarr;</a>
+  <span class="cal-eng">{{ inv.weeks }} linked week{{ inv.weeks|pluralize }} in this month</span>
+</div>
+{% endfor %}
+<p class="help">Balances belong to whole invoices. A payment never marks individual days as paid.</p>
+{% endif %}
+
+<div class="cal-grid" role="grid" aria-label="{{ month_start|date:'F Y' }} calendar">
+  {% for dow in weekdays %}<b class="cal-dow">{{ dow }}</b>{% endfor %}
+  {% for cell in grid %}
+    {% if cell.in_period %}
+    <a class="cal-cell{% if cell.proposed %} cal-proposed{% endif %}{% if cell.selected %} cal-active{% endif %}"
+       href="{{ cell.url }}" aria-label="{{ cell.date|date:'l, F j' }}{% if cell.hours %} — {{ cell.hours }}{% endif %}{% if cell.note %}, {{ cell.note }}{% endif %}">
+      <b>{{ cell.date|date:'j' }}</b>
+      {% if cell.hours %}<strong>{{ cell.hours }}</strong>{% endif %}
+      {% if cell.note %}<small>{{ cell.note }}</small>{% endif %}
+    </a>
+    {% else %}
+    <span class="cal-cell cal-neighbor">
+      <b>{{ cell.date|date:'j' }}</b>
+      {% if cell.hours %}<small>{{ cell.hours }}</small>{% endif %}
+    </span>
+    {% endif %}
+  {% endfor %}
+</div>
+
+{% for entry in cards %}
+<div class="cal-card">
+  <a class="cal-range" href="{{ entry.links.week }}">{{ entry.monday|date:"M j" }} – {{ entry.span_end|date:"M j" }}</a>
+  <span class="cal-status cal-{{ entry.status_key }}">{{ entry.status_label }}</span>
+  <span class="cal-eng">{{ entry.engagement.client.name }} — {{ entry.engagement.description }}</span>
+  {% if entry.billing_month and entry.billing_month != month_start %}<span class="cal-bill">assigned to {{ entry.billing_month|date:"F Y" }}</span>{% endif %}
+  {% if entry.proposed %}<span>{{ entry.total|floatformat:2 }} h proposed for the week</span>
+  {% elif entry.week %}<span class="cal-card-total">{{ entry.month_hours|floatformat:2 }} h</span>
+  {% if entry.month_hours != entry.total %}<span class="help">{{ entry.total|floatformat:2 }} h for the full week</span>{% endif %}
+  {% endif %}
+  {% if entry.links.invoice %}<a href="{{ entry.links.invoice }}">{% if entry.invoice.status == 'draft' %}Draft hold{% else %}Linked invoice{% endif %}</a>{% endif %}
+  {% if entry.links.review %}<a href="{{ entry.links.review }}">Open week &rarr;</a>{% endif %}
+  {% if entry.status_key == 'missing' %}<a href="{{ queue_url }}">Review queue &rarr;</a>{% endif %}
+  {% if entry.status_key == 'billable' %}<a href="{{ unbilled_url }}">Unbilled work &rarr;</a>{% endif %}
+</div>
+{% empty %}
+<p>No work records in this month.</p>
+{% endfor %}
+{% endif %}
+
+{% if view == 'week' %}
+<div class="cal-grid" role="grid" aria-label="Calendar week">
+  {% for dow in weekdays %}<b class="cal-dow">{{ dow }}</b>{% endfor %}
+  {% for cell in grid %}
+    <a class="cal-cell{% if cell.proposed %} cal-proposed{% endif %}{% if cell.selected %} cal-active{% endif %}"
+       href="{{ cell.url }}" aria-label="{{ cell.date|date:'l, F j' }}{% if cell.hours %} — {{ cell.hours }}{% endif %}{% if cell.note %}, {{ cell.note }}{% endif %}">
+      <b>{{ cell.date|date:'j' }}</b>
+      {% if cell.hours %}<strong>{{ cell.hours }}</strong>{% endif %}
+      {% if cell.note %}<small>{{ cell.note }}</small>{% endif %}
+    </a>
+  {% endfor %}
+</div>
+
+{% for entry in cards %}
+<div class="cal-card cal-card-wide">
+  <div class="cal-card-head">
+    <strong>{{ entry.engagement.client.name }} — {{ entry.engagement.description }}</strong>
+    <span class="cal-status cal-{{ entry.status_key }}">{{ entry.status_label }}</span>
+    {% if entry.billing_month %}<span class="cal-bill">assigned to {{ entry.billing_month|date:"F Y" }}</span>{% endif %}
+    {% if entry.links.invoice %}<a href="{{ entry.links.invoice }}">{% if entry.invoice.status == 'draft' %}Draft hold{% else %}Linked invoice{% endif %}</a>{% endif %}
+    {% if entry.links.review %}<a href="{{ entry.links.review }}">Open week review &rarr;</a>{% endif %}
+    {% if entry.quick_edit_url and editor.week.pk != entry.week.pk %}<a class="cal-editbtn" href="{{ entry.quick_edit_url }}">Edit week</a>{% endif %}
+  </div>
+  {% if entry.status_key == 'missing' %}
+  <p>Expected week with no record yet. <a href="{{ queue_url }}">Weekly review queue &rarr;</a></p>
+  {% else %}
+  <p class="cal-total"><strong>{{ entry.total|floatformat:2 }} h</strong>
+    {% if entry.proposed %}proposed — confirm the week to make it billable
+    {% else %}confirmed for this week{% endif %}</p>
+  {% if entry.undated %}<p class="help">{{ entry.undated|floatformat:2 }} h recorded for the week with no daily evidence.</p>{% endif %}
+  {% if entry.holidays %}<p class="help">Holiday: {% for d, n in entry.holidays %}{{ d|date:"M j" }} — {{ n }}{% if not forloop.last %}; {% endif %}{% endfor %} (advice only — no hours are removed).</p>{% endif %}
+  {% if entry.missing_years %}<p class="help">No holiday calendar is loaded for {{ entry.missing_years|join:", " }}.</p>{% endif %}
+  {% if editor and editor.week.pk == entry.week.pk %}
+  <form method="post" action="{{ editor.action }}" id="week-editor" class="cal-editor">
+    {% csrf_token %}
+    {% with cmd=editor.command %}{% include "core/_week_command.html" %}{% endwith %}
+    <input type="hidden" name="cal_view" value="{{ editor.filters.view }}">
+    <input type="hidden" name="cal_date" value="{{ editor.filters.date|date:'Y-m-d' }}">
+    <input type="hidden" name="cal_client" value="{{ editor.filters.client_id|default:'' }}">
+    <input type="hidden" name="cal_engagement" value="{{ editor.filters.engagement_id|default:'' }}">
+    <h3 id="cal-editor-heading" tabindex="-1">Edit this week's days</h3>
+    <p class="help">Give each changed day a reason. Notes are optional.
+      Saving does <strong>not</strong> confirm this week.</p>
+    {% if editor.form.non_field_errors %}<ul class="messages">{% for error in editor.form.non_field_errors %}<li class="error">{{ error }}</li>{% endfor %}</ul>{% endif %}
+    <div class="cal-editgrid">
+      {% for row in editor.rows %}
+      <fieldset class="cal-editrow" data-saved="{{ row.saved|unlocalize }}"
+                data-date="{{ row.date|date:'Y-m-d' }}">
+        <legend><strong>{{ row.date|date:'D j M' }}</strong>
+          <span class="help">saved {{ row.saved|floatformat:2 }} h</span>
+          {% if row.holiday %}<span class="help">{{ row.holiday }} — nothing is deducted for you</span>{% endif %}</legend>
+        <label for="{{ row.hours.id_for_label }}">Hours</label>
+        {{ row.hours.errors }}{{ row.hours }}
+        <div class="cal-editwhy">
+          <label for="{{ row.category.id_for_label }}">Reason</label>
+          {{ row.category.errors }}{{ row.category }}
+          <label for="{{ row.note.id_for_label }}">Note</label>
+          {{ row.note.errors }}{{ row.note }}
+        </div>
+      </fieldset>
+      {% endfor %}
+    </div>
+    <datalist id="adjustment-categories"><option value="Vacation"><option value="Sick / Personal"><option value="PTO / Other"><option value="Extra work"><option value="Other"></datalist>
+    <div class="cal-editor-foot">
+      <p class="cal-total"><strong>{{ editor.saved_total|floatformat:2 }} h</strong> saved
+        &nbsp;&rarr;&nbsp; <strong id="cal-entered-total" aria-live="polite">{% if editor.entered_total is not None %}{{ editor.entered_total|floatformat:2 }}{% else %}—{% endif %} h</strong> entered</p>
+      <p class="help">Only this week changes. Books keeps your earlier adjustments.</p>
+      <p class="cal-editor-actions">
+        <button class="btn" type="submit" formnovalidate>Save changes</button>
+        <a href="{{ editor.daily_entry_url }}">Enter day by day instead &rarr;</a>
+        <a class="cal-cancel" href="{{ editor.return_url }}">Cancel — leave this week exactly as it is</a>
+      </p>
+      <noscript><p>The running total needs JavaScript. Saving still checks every day and records the exact total Books worked out.</p></noscript>
+    </div>
+  </form>
+  {% endif %}
+  {% endif %}
+</div>
+{% empty %}
+<div class="cal-card"><p>{{ week_note }}</p>
+  <p><a href="{{ queue_url }}">Weekly review queue</a> · <a href="{{ unbilled_url }}">Unbilled work</a></p></div>
+{% endfor %}
+{% endif %}
+
+{% if view == 'day' %}
+{% for entry in cards %}
+<div class="cal-card cal-card-wide">
+  <div class="cal-card-head">
+    <strong>{{ entry.engagement.client.name }} — {{ entry.engagement.description }}</strong>
+    <span class="cal-status cal-{{ entry.status_key }}">{{ entry.status_label }}</span>
+    <span class="cal-eng">{{ entry.monday|date:"M j" }} – {{ entry.span_end|date:"M j" }}</span>
+    {% if entry.links.invoice %}<a href="{{ entry.links.invoice }}">{% if entry.invoice.status == 'draft' %}Draft hold{% else %}Linked invoice{% endif %}</a>{% endif %}
+    <a href="{{ entry.links.week }}">Whole week &rarr;</a>
+    {% if entry.links.review %}<a href="{{ entry.links.review }}">Open week review &rarr;</a>{% endif %}
+  </div>
+  {% if entry.status_key == 'missing' %}
+  <p>Expected week with no record yet. <a href="{{ queue_url }}">Weekly review queue &rarr;</a></p>
+  {% else %}
+  {% for cell in entry.cells %}{% if cell.selected %}
+  <p class="cal-total">
+    {% if cell.state == 'hours' %}<strong>{{ cell.hours|floatformat:2 }} h</strong> recorded for this day{% if entry.proposed %} — proposed until the week is confirmed{% endif %}
+    {% elif cell.state == 'unknown' %}This week's {{ entry.total|floatformat:2 }} h are recorded for the week, not for this specific day.
+    {% else %}This day is outside the week's stored span.{% endif %}
+  </p>
+  {% endif %}{% endfor %}
+  {% if entry.undated %}<p class="help">{{ entry.undated|floatformat:2 }} h of that total has no daily evidence.</p>{% endif %}
+  {% if entry.holidays %}<p class="help">Holiday: {% for d, n in entry.holidays %}{{ d|date:"M j" }} — {{ n }}{% if not forloop.last %}; {% endif %}{% endfor %} (advice only — no hours are removed).</p>{% endif %}
+  {% endif %}
+</div>
+{% empty %}
+<div class="cal-card"><p>No hours recorded for this day.</p>
+  <p><a href="{{ queue_url }}">Weekly review queue</a> · <a href="{{ unbilled_url }}">Unbilled work</a></p></div>
+{% endfor %}
+{% endif %}
+
+<p class="cal-foot">
+  <a href="{{ queue_url }}">Weekly review queue (Needs confirmation)</a> ·
+  <a href="{{ unbilled_url }}">Unbilled work</a>
+</p>
+{% if editor %}
+<dialog class="cal-leave" id="cal-leave" aria-labelledby="cal-leave-title">
+  <p id="cal-leave-title"><strong>You have day changes that are not saved yet.</strong></p>
+  <p class="help">Save them before leaving, discard them and go, or keep editing.</p>
+  <p class="cal-editor-actions">
+    <button class="btn" type="button" id="cal-leave-save">Save changes and leave</button>
+    <button class="btn secondary" type="button" id="cal-leave-discard">Discard and leave</button>
+    <button class="btn secondary" type="button" id="cal-leave-keep">Keep editing</button>
+  </p>
+</dialog>
+{% endif %}
+<script>{% include 'core/work_calendar.js' %}</script>
+{% endblock %}

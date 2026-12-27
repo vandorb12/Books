@@ -1,0 +1,9 @@
+[Unit]
+Description=Ensure Books has a dedicated Linux service account
+After=systemd-sysusers.service
+Before=books.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemd-sysusers books.conf
+RemainAfterExit=yes

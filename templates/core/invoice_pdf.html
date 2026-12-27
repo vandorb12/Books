@@ -1,0 +1,36 @@
+{% load money %}<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Invoice {{ number }}</title>
+<style>
+@page { size: Letter; margin: 1in 0.75in 0.5in; }
+body { font-family: Helvetica, Arial, sans-serif; font-size: 10pt; color: #222; }
+h1 { font-size: 22pt; margin: 0 0 12pt; }
+.parties { width: 100%; margin: 22pt 0; }
+.parties td { width: 50%; vertical-align: top; padding-right: 12pt; }
+.lines { width: 100%; margin: 18pt 0; }
+.lines th { text-align: left; border-bottom: 1.5pt solid #333; padding: 7pt 4pt; }
+.lines td { padding: 7pt 4pt; border-bottom: 0.5pt solid #ccc; vertical-align: top; }
+.description { width: 49%; }.hours { width: 14%; }.rate { width: 17%; }.amount { width: 20%; }
+.right { text-align: right; }.meta { color: #555; font-size: 9pt; }
+.total td { font-weight: bold; border-top: 1.5pt solid #333; }
+.footer { margin-top: 20pt; font-size: 9pt; }
+</style></head><body>
+<h1>Invoice</h1>
+<strong>{{ number }}</strong><br>
+Issue date: {{ issue_date }}<br>Due date: {{ due_date }}
+<table class="parties"><tr><td><strong>From</strong><br>{{ business.name }}{% if business.postal_address %}<br>{{ business.postal_address|linebreaksbr }}{% endif %}{% if business.phone %}<br>Phone: {{ business.phone }}{% endif %}{% if business.contact_details %}<br>{{ business.contact_details|linebreaksbr }}{% endif %}</td>
+<td><strong>Bill To</strong><br>{{ client.name }}{% if client.postal_address %}<br>{{ client.postal_address|linebreaksbr }}{% endif %}{% if client.phone %}<br>Phone: {{ client.phone }}{% endif %}{% if client.email %}<br>{{ client.email }}{% endif %}{% if client.contact_details %}<br>{{ client.contact_details|linebreaksbr }}{% endif %}</td></tr></table>
+<table class="lines" repeat="1">
+<thead><tr><th class="description">DESCRIPTION</th><th class="hours right">HOURS</th><th class="rate right">RATE</th><th class="amount right">AMOUNT</th></tr></thead>
+<tbody>
+{% for line in service_lines %}{% for segment in line.segments %}
+<tr><td>{{ line.description }}{% if segment.day_kind == "weekend" %} (Weekend){% endif %}<br><span class="meta">{{ line.start }} to {{ line.end }}</span></td><td class="right">{{ segment.hours }}</td><td class="right">${{ segment.hourly_cents|div100 }}</td><td class="right">${{ segment.cents|div100 }}</td></tr>
+{% empty %}<tr><td>{{ line.description }}<br><span class="meta">{{ line.start }} to {{ line.end }}</span></td><td class="right">0.00</td><td></td><td class="right">$0.00</td></tr>{% endfor %}{% endfor %}
+{% if purchases %}<tr><td colspan="3">Reimbursements</td><td class="right">${{ reimbursements_cents|div100 }}</td></tr>{% endif %}
+<tr class="total"><td colspan="3">TOTAL</td><td class="right">${{ total_cents|div100 }}</td></tr>
+</tbody></table>
+<div class="footer">
+{% if payment_to %}<p><strong>Payment to</strong><br>{{ payment_to|linebreaksbr }}</p>{% endif %}
+{% if payment_terms_omitted %}<p>Payment deadline: {{ due_date }}</p>{% else %}<p>Payment terms: {{ payment_term_label }}</p>{% endif %}
+{% if late_wording %}<p>{{ late_wording }}</p>{% endif %}
+<p>Thank you for your business.</p>
+</div></body></html>

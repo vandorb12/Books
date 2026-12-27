@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}You're ready · Books{% endblock %}
+{% block content %}
+<div class="setup-fireworks" aria-hidden="true">
+  {% for spark in sparks %}<i style="--cx:{{ spark.cx }}%;--cy:{{ spark.cy }}%;--dx:{{ spark.dx }}px;--dy:{{ spark.dy }}px;--c:{{ spark.color }};--d:{{ spark.delay }}s"></i>{% endfor %}
+</div>
+<h1>You're ready to get started!</h1>
+<p>Your book's guided setup is finished. Everything below comes from what Books has saved for this book.</p>
+
+<div class="card">
+  <h2>What you set up</h2>
+  <ul>
+    {% for row in review.summary %}<li><strong>{{ row.label }}</strong> · {{ row.detail }}</li>{% endfor %}
+  </ul>
+</div>
+
+<div class="card">
+  <h2>Next step</h2>
+  <div class="row">
+    <a class="btn" href="{{ review.primary.url }}">{{ review.primary.label }}</a>
+    {% url 'home' as overview %}
+    {% if review.primary.url != overview %}<a class="btn secondary" href="{{ overview }}">Go to Overview</a>{% endif %}
+  </div>
+  {% if review.path == "switch" %}
+  <p class="muted">This setup does not finish the guided migration. The migration reminder stays on Overview until your earlier records are reviewed, including any overlap with previously billed work.</p>
+  {% elif review.path == "billing_now" %}
+  <p class="muted">You can bill new work now. Earlier records can be added at any time; the migration reminder stays on Overview and overlaps with previously billed work need your review.</p>
+  {% endif %}
+</div>
+
+{% if review.skipped %}
+<div class="card">
+  <h2>Skipped for now — ready when you are</h2>
+  <ul>
+    {% for task in review.skipped %}<li>{{ task.label }} — <a href="{{ task.url }}">{{ task.action }}</a></li>{% endfor %}
+  </ul>
+  <p class="muted">These stay accessible without restarting setup.</p>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Your first Books backup</h2>
+  {% if review.backup.state == "saved" %}
+  <p>Books has recorded a first backup for this book. That does not mean a copy is stored off-site or that a restore was tested.</p>
+  {% elif review.backup.state == "skipped" %}
+  <p>You skipped the first backup for now. A reminder stays on Overview until your server operator records a first Books backup from the server.</p>
+  {% elif review.backup.state == "unreadable" %}
+  <p>A first-backup marker exists but its evidence cannot be read; Books did not change it. The Overview reminder stays until readable evidence is recorded.</p>
+  {% else %}
+  <p>No first backup has been recorded yet. Your server operator can take one from the server; the Overview keeps a reminder until Books records it.</p>
+  {% endif %}
+  <a class="btn secondary" href="{% url 'help_center' %}#first">Backup guidance in the manual</a>
+</div>
+
+<p class="muted">Finishing this guide does not certify report coverage or recovery readiness, and it confirmed no work hours.</p>
+
+<style>
+  .setup-fireworks{position:relative;height:88px;max-width:460px;margin:0 auto 10px;pointer-events:none}
+  .setup-fireworks i{position:absolute;left:var(--cx);top:var(--cy);width:7px;height:7px;border-radius:50%;background:var(--c);opacity:0;animation:setup-burst 1.3s ease-out var(--d) forwards}
+  .setup-fireworks i::before{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 6px 1px var(--c)}
+  @keyframes setup-burst{0%{transform:translate(0,0) scale(.35);opacity:1}65%{opacity:.9}100%{transform:translate(var(--dx),var(--dy)) scale(1);opacity:0}}
+  @media (prefers-reduced-motion: reduce){.setup-fireworks i{animation:none;opacity:.85;transform:translate(calc(var(--dx)*.55),calc(var(--dy)*.55))}}
+</style>
+{% endblock %}

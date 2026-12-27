@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load tz %}
+{% block content %}
+<h1>Unbilled Work</h1>
+<p class="muted">Confirmed weeks ready for invoicing. Zero-hour weeks are complete but have nothing to bill.</p>
+<p>Need to change hours? Open a week, choose <strong>Change confirmed hours</strong>, and tell us why. Confirm it again when you are done. Opening a week only shows its details.</p>
+
+{% if unbilled %}
+<table>
+  <thead>
+    <tr><th>Client</th><th>Description</th><th>Week</th><th>Hours</th><th>Confirmed</th><th>Action</th></tr>
+  </thead>
+  <tbody>
+  {% for ww in unbilled %}
+    <tr>
+      <td>{{ ww.engagement.client.name }}</td>
+      <td>{{ ww.engagement.description }}</td>
+      <td><a href="{% url 'workweek_detail' ww.pk %}">{{ ww.service_start_date|date:"Y-m-d" }} – {{ ww.service_end_date|date:"Y-m-d" }}</a></td>
+      <td>{{ ww.effective_hours|floatformat:2 }} h</td>
+      <td>{{ ww.confirmed_at|localtime|date:"Y-m-d H:i" }}</td>
+      <td><a href="{% url 'workweek_detail' ww.pk %}">Open week / change hours</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+  <p>No confirmed weeks awaiting invoicing.</p>
+{% endif %}
+
+{% if zero_hours %}
+<h2>Zero-hour weeks (complete, nothing to bill)</h2>
+<table>
+  <thead><tr><th>Client</th><th>Week</th><th>Confirmed</th></tr></thead>
+  <tbody>
+  {% for ww in zero_hours %}
+    <tr>
+      <td>{{ ww.engagement.client.name }}</td>
+      <td><a href="{% url 'workweek_detail' ww.pk %}">{{ ww.service_start_date|date:"Y-m-d" }} – {{ ww.service_end_date|date:"Y-m-d" }}</a></td>
+      <td>{{ ww.confirmed_at|localtime|date:"Y-m-d H:i" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<p><a href="{% url 'workweek_pending_list' %}">← Back to Needs Confirmation</a></p>
+{% endblock %}

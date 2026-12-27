@@ -1,0 +1,83 @@
+{# M13-004 slice B step 5 partial (DEC-ONBOARD-006): first expected Monday, standard Monday-Sunday week, read-only reminder review. No automatic confirmation. #}
+{% if week.problem %}
+<p class="muted">
+{% if week.problem == "no_customer" %}
+No client has been saved for this book yet, so there is nothing to schedule.
+Books will not create a client or a week for you here. Use Back to add your
+first client, Skip for now to leave this for later, or add a client from the
+existing client lists any time.
+{% else %}
+The client, service or current rate saved in the previous step is no longer active in this book. Books did not schedule a week. Use Back to review the
+client step before continuing.
+{% endif %}
+</p>
+<form method="post">{% csrf_token %}
+  <input type="hidden" name="revision" value="{{ revision }}">
+  <div class="row">
+    {% if show_back %}<button class="btn secondary" type="submit" name="action" value="back" formnovalidate>Back</button>{% endif %}
+    {% if not week.saved %}<button class="btn secondary" type="submit" name="action" value="skip" formnovalidate>Skip for now</button>{% endif %}
+    <button class="btn secondary" type="submit" name="action" value="exit">Save and exit</button>
+  </div>
+</form>
+<p class="help">Your work calendar stays available in the meantime:
+  <a href="{{ week.calendar_url }}">open the work calendar</a>.</p>
+{% else %}
+{% if week.saved %}
+<p class="muted">First week saved for {{ week.engagement.client_name }} ·
+  {{ week.engagement.service_name }}. Changing the Monday here never rewrites
+  saved weeks, rate history or reminder settings.</p>
+{% endif %}
+{% if week.skipped %}
+<p class="muted">This step was skipped earlier. Saving now schedules the first
+  week; nothing from the skip needs to be undone.</p>
+{% endif %}
+<form method="post" id="guide-step-form" data-guide-step="first_week">{% csrf_token %}
+  <input type="hidden" name="revision" value="{{ revision }}">
+  <input type="hidden" name="previous_start" value="{{ week.first_week.previous_start }}">
+  <p>{{ step_form.first_expected_week_start.label_tag }}{{ step_form.first_expected_week_start }}
+    {% for error in step_form.first_expected_week_start.errors %}<span class="error" role="alert">{{ error }}</span>{% endfor %}
+    <span class="muted">A Books week runs Monday to Sunday. This is the first
+      week you expect to bill; earlier records and history stay as they are.</span></p>
+  <div class="card" aria-label="First week preview" id="week-preview" data-monday="{{ week.first_week.start|date:'Y-m-d' }}">
+    <h3>Your first week · {{ week.engagement.client_name }} · {{ week.engagement.service_name }}</h3>
+    <p id="selected-week" aria-live="polite">{{ week.first_week.start }} to {{ week.first_week.end }}</p>
+    <p>Standard
+      schedule 8 h Monday to Friday, 0 h Saturday and Sunday
+      ({{ week.standard_hours }} h). This engagement expects
+      {{ week.engagement.expected_hours }} h a week, billed at
+      {{ week.engagement.rate_label }}/hour{% if week.engagement.weekend_label %} (weekends {{ week.engagement.weekend_label }}/hour){% endif %}.</p>
+    <div id="week-availability">
+    {% if week.first_week.status %}
+    <p><strong>Reviewable now</strong> · {{ week.first_week.status }}. Saving setup leaves existing hours and status unchanged.</p>
+    {% elif week.first_week.reviewable %}
+    <p><strong>Reviewable now</strong> · Save this Monday to add the week for review. You confirm hours separately.</p>
+    {% else %}
+    <p><strong>Not due yet</strong> · The first review is scheduled for
+      {{ week.first_week.opens_at }}.</p>
+    {% endif %}
+    </div>
+    <p class="muted">Need different hours? A week can be edited manually
+      later — day by day in the work calendar. Books never confirms a week automatically.</p>
+    <p><a href="{{ week.calendar_url }}" target="_blank" rel="noopener">Open the work calendar in another tab</a>
+      · <a href="{{ week.pending_url }}" target="_blank" rel="noopener">Pending weeks</a>
+      {% if week.first_week.week_url %}· <a href="{{ week.first_week.week_url }}" target="_blank" rel="noopener">This week</a>{% endif %}</p>
+  </div>
+  <div class="card" aria-label="Reminder review">
+    <h3>Reminders for every week</h3>
+    <p>First hours review · <strong>{{ week.reminders.primary_day }} at {{ week.reminders.primary_time }}</strong><br>
+      Follow-up if still unconfirmed · <strong>{{ week.reminders.followup_day }} at {{ week.reminders.followup_time }}</strong><br>
+      Time zone · {{ week.reminders.timezone_name }}<br>
+      Next reminder · <strong>{{ week.reminders.next_reminder }}</strong></p>
+    <p class="muted">These are your saved settings; this step never changes
+      them. <a href="{{ week.reminders.settings_url }}" target="_blank" rel="noopener">Change reminder days and times in Business settings</a>.</p>
+  </div>
+  <div class="row">
+    {% if show_continue %}<button class="btn" type="submit" name="action" value="continue">Continue</button>{% endif %}
+    {% if show_back %}<button class="btn secondary" type="submit" name="action" value="back" formnovalidate>Back</button>{% endif %}
+    {% if not week.saved %}<button class="btn secondary" type="submit" name="action" value="skip" formnovalidate>Skip for now</button>{% endif %}
+    <button class="btn secondary" type="submit" name="action" value="exit">Save and exit</button>
+  </div>
+</form>
+<p class="help">Continue saves the first Monday and leaves the first due week
+  for you to review. Skip for now creates nothing.</p>
+{% endif %}

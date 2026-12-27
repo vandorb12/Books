@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Confirm opening checkpoint{% endblock %}
+{% block content %}
+<h1>Confirm the reviewed checkpoint</h1>
+<p class="muted">
+Nothing has been recorded, corrected or linked by showing this page. Check every fact against the
+statement you verified, then confirm. If anything is wrong, go back — the confirmation below is the
+only action that reaches the ledger.
+</p>
+
+<div class="card">
+  <h2>The statement facts you entered</h2>
+  <table>
+    <tbody>
+      <tr><th>Account</th><td>{{ preview.account.name }} ({{ preview.account.get_ownership_display }} {{ preview.account.get_account_type_display }})</td></tr>
+      <tr><th>Statement closing date</th><td>{{ preview.closing_date|date:"Y-m-d" }}</td></tr>
+      <tr><th>Statement closing balance</th><td>${{ preview.closing_balance_cents|cents }}</td></tr>
+      <tr><th>Evidence reference</th><td>{{ preview.source_ref }}</td></tr>
+      {% if preview.reason %}<tr><th>Reason for replacing</th><td>{{ preview.reason }}</td></tr>{% endif %}
+      <tr><th>Recorded by</th><td>{{ preview.actor }} (signed in — this is never typed into the form)</td></tr>
+    </tbody>
+  </table>
+</div>
+
+{% if preview.current and preview.current.is_checkpoint %}
+<div class="card">
+  <h2>Checkpoint this account has now</h2>
+  <p>
+    Revision {{ preview.current.revision }} —
+    {% if preview.current.closing_balance_cents is not None %}${{ preview.current.closing_balance_cents|cents }}{% else %}balance not preserved in the checkpoint reference{% endif %} at
+    {{ preview.current.closing_date|date:"Y-m-d" }}, evidence {{ preview.current.source_ref }}, reviewed by
+    {{ preview.current.reviewer }}.
+    {% if preview.current.entry_id %}
+    Current journal entry: <a href="{% url 'journal_entry' preview.current.entry_id %}">#{{ preview.current.entry_id }}</a>.
+    {% else %}
+    No journal line (a reviewed no-post decision).
+    {% endif %}
+  </p>
+</div>
+{% endif %}
+
+<h2>Exact effect of confirming</h2>
+{% if preview.already %}
+<div class="caution">
+  <strong>Nothing would change.</strong> These are exactly the facts already recorded as this
+  account's verified checkpoint. Confirming records no new entry, no new revision and no new link.
+</div>
+{% elif preview.effects %}
+<p class="muted">
+Every entry the confirmation would post or remove, in the order it happens. Each one is named by its
+date, its amounts and the evidence it carries: nothing is recalculated silently.
+</p>
+<ol class="effects">
+  {% for effect in preview.effects %}
+  <li>
+    <p><strong>{{ effect.headline }}</strong></p>
+    <p class="muted">
+      Dated {{ effect.date }}
+      {% if effect.entry_id %} · journal entry <a href="{% url 'journal_entry' effect.entry_id %}">#{{ effect.entry_id }}</a>{% endif %}
+      {% if effect.evidence %} · evidence {{ effect.evidence }}{% endif %}
+    </p>
+    {% if effect.lines %}
+    <table>
+      <thead><tr><th>Ledger account</th><th>Direction</th><th>Amount</th></tr></thead>
+      <tbody>
+        {% for line in effect.lines %}
+        <tr>
+          <td>{{ line.label }}</td>
+          <td>{{ line.direction }}</td>
+          <td>${{ line.amount_cents|cents }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p><strong>No journal entry.</strong> An explicit reviewed no-post decision: its date, balance
+    and evidence reference are preserved, and no amount is invented.</p>
+    {% endif %}
+    <p class="muted">{{ effect.why }}</p>
+  </li>
+  {% endfor %}
+</ol>
+{% elif preview.posts_journal %}
+<p>
+One <strong>balance-only opening</strong> entry dated {{ preview.closing_date|date:"Y-m-d" }}:
+</p>
+<table>
+  <thead><tr><th>Ledger account</th><th>Direction</th><th>Amount</th><th>Why</th></tr></thead>
+  <tbody>
+    {% for line in preview.lines %}
+    <tr>
+      <td>{{ line.label }}</td>
+      <td>{{ line.direction }}</td>
+      <td>${{ line.amount_cents|cents }}</td>
+      <td>{{ line.why }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>
+<strong>No journal entry.</strong> The checkpoint is recorded as an explicit reviewed no-post
+decision: its date, balance and evidence reference are preserved, and no amount is invented.
+</p>
+{% endif %}
+<ul>
+  {% for note in preview.notes %}<li>{{ note }}</li>{% endfor %}
+</ul>
+
+{% if preview.no_confirm %}
+<div class="caution">
+  <strong>No confirmation is offered on this page.</strong> There is no reviewed command that would
+  record these facts for this account as it stands now, so nothing here can be confirmed and nothing
+  has been recorded.
+</div>
+{% else %}
+<form method="post" action="{% url 'opening_checkpoint_confirm' %}">
+  {% csrf_token %}
+  <input type="hidden" name="account" value="{{ preview.account.pk }}">
+  <input type="hidden" name="closing_date" value="{{ preview.closing_date|date:'Y-m-d' }}">
+  <input type="hidden" name="closing_balance" value="{{ preview.closing_balance_cents|cents }}">
+  <input type="hidden" name="source_ref" value="{{ preview.source_ref }}">
+  <input type="hidden" name="reason" value="{{ preview.reason }}">
+  <input type="hidden" name="preview_signature" value="{{ preview.signature }}">
+  <button class="btn" type="submit">Confirm and record this checkpoint</button>
+  <a class="btn secondary" href="{% url 'opening_checkpoint' %}">Go back and change something</a>
+</form>
+<p class="muted">
+The confirmation is bound to these exact facts, to the signed-in actor, and to the checkpoint,
+bridges and carries this account had when the preview was produced. If any of that changed in the
+meantime, the confirmation is refused and nothing is partly recorded.
+</p>
+{% endif %}
+{% endblock %}

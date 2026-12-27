@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% load money tz %}
+{% block title %}Trial balance{% endblock %}
+{% block content %}
+<h1>Trial balance</h1>
+<p class="muted">Opening balances, period movement and ending balances for every account that has posted
+lines, with the debit/credit control totals proved at each level. This is the check the other reports are
+verified against. Amounts are exact cents, and a total links to the journal entries that produced it.</p>
+
+{% include "core/_report_shell.html" %}
+
+<div class="card">
+  <p style="margin-top:0;">
+    {% if report.opening_totals.balanced %}<span class="badge">Opening balanced</span>{% else %}<span class="badge">Opening OUT OF BALANCE</span>{% endif %}
+    {% if report.period_totals.balanced %}<span class="badge">Period balanced</span>{% else %}<span class="badge">Period OUT OF BALANCE</span>{% endif %}
+    {% if report.ending_totals.balanced %}<span class="badge">Ending balanced</span>{% else %}<span class="badge">Ending OUT OF BALANCE</span>{% endif %}
+  </p>
+  <div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+    <thead><tr><th>Level</th><th>Total debits</th><th>Total credits</th><th>Balanced</th></tr></thead>
+    <tbody>
+      <tr><td>Opening (posted lines before the window)</td>
+          <td>${{ report.opening_totals.debit_cents|cents }}</td>
+          <td>${{ report.opening_totals.credit_cents|cents }}</td>
+          <td>{% if report.opening_totals.balanced %}yes{% else %}<strong>no</strong>{% endif %}</td></tr>
+      <tr><td>Period movement (inside the window)</td>
+          <td>${{ report.period_totals.debit_cents|cents }}</td>
+          <td>${{ report.period_totals.credit_cents|cents }}</td>
+          <td>{% if report.period_totals.balanced %}yes{% else %}<strong>no</strong>{% endif %}</td></tr>
+      <tr><td>Ending (cumulative through the window end)</td>
+          <td>${{ report.ending_totals.debit_cents|cents }}</td>
+          <td>${{ report.ending_totals.credit_cents|cents }}</td>
+          <td>{% if report.ending_totals.balanced %}yes{% else %}<strong>no</strong>{% endif %}</td></tr>
+    </tbody>
+  </table>
+</div>
+  <p class="muted" style="margin-bottom:0;">
+    {{ report.carried_line_count }} carried line{{ report.carried_line_count|pluralize }} and
+    {{ report.period_line_count }} in-window line{{ report.period_line_count|pluralize }} across
+    {{ report.entry_count }} journal entr{{ report.entry_count|pluralize:"y,ies" }}.
+    Ending balance = opening balance + period movement for every account, and the control totals above prove
+    debits equal credits at each level.
+  </p>
+</div>
+
+<h2>Accounts</h2>
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead>
+    <tr>
+      <th>Code</th><th>Account</th>
+      <th>Opening balance</th>
+      <th>Period debits</th><th>Period credits</th><th>Change in balance</th>
+      <th>Ending balance</th><th>Entries</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for a in report.accounts %}
+    <tr>
+      <td>{{ a.code }}</td>
+      <td><a href="{% url 'report_account_detail' a.code %}?{{ report_query }}">{{ a.label }}</a> <span class="muted">({{ a.category }})</span></td>
+      <td>${{ a.opening_balance_cents|cents }}</td>
+      <td>${{ a.period_debit_cents|cents }}</td>
+      <td>${{ a.period_credit_cents|cents }}</td>
+      <td>${{ a.movement_balance_cents|cents }}</td>
+      <td><strong>${{ a.ending_balance_cents|cents }}</strong></td>
+      <td>
+        {% for entry_id in a.entry_ids %}<a href="{% url 'journal_entry' entry_id %}">#{{ entry_id }}</a> {% endfor %}
+        {% if a.balance_only_entry_ids %}<span class="badge">opening/bridge</span>{% endif %}
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="8" class="muted">Nothing has been posted to the business ledger yet. A report never
+    invents a starting figure: a balance appears only from a posted line.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2>What the columns mean</h2>
+<div class="card">
+  <ul style="margin:0;padding-left:18px;">
+    {% for claim, text in report.claims.items %}
+    <li>{{ text }}</li>
+    {% endfor %}
+  </ul>
+</div>
+
+{% if report.reversal_entry_ids or report.correction_entry_ids %}
+<p class="muted">Corrections stay visible:
+  {% if report.reversal_entry_ids %}reversal entr{{ report.reversal_entry_ids|length|pluralize }}
+  {% for entry_id in report.reversal_entry_ids %}<a href="{% url 'journal_entry' entry_id %}">#{{ entry_id }}</a> {% endfor %}{% endif %}
+  {% if report.correction_entry_ids %}replacement entr{{ report.correction_entry_ids|length|pluralize }}
+  {% for entry_id in report.correction_entry_ids %}<a href="{% url 'journal_entry' entry_id %}">#{{ entry_id }}</a> {% endfor %}{% endif %}
+  are counted in the movement above, so a corrected event reads as its whole linked chain.</p>
+{% endif %}
+
+<p class="muted"><a href="{% url 'reports' %}?{{ report_query }}">Back to Reports</a> &middot;
+<a href="{% url 'report_profit_and_loss' %}?{{ report_query }}">Profit and loss</a> &middot;
+<a href="{% url 'report_financial_position' %}?{{ report_query }}">Financial position</a> &middot;
+<a href="{% url 'report_cash_movement' %}?{{ report_query }}">Cash movement</a></p>
+{% endblock %}

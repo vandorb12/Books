@@ -1,0 +1,326 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Export the books{% endblock %}
+{% block content %}
+<h1>Export a portable archive — preview first</h1>
+
+<p class="muted">
+  Schema <code style="overflow-wrap:anywhere;">{{ archive_version }}</code>. This page shows <strong>exactly</strong> what the
+  archive would contain — every record file with its hash and row count, every evidence file
+  with what the current bytes actually say, and every withheld, missing or changed file with its
+  reason. Nothing is downloaded until you approve this selection on this page, and if the books or
+  a source file change after you approve, the download is refused and you preview again.
+</p>
+
+<div class="card">
+  <form method="get" style="margin-bottom:10px;">
+    <label for="start" style="display:inline-block;margin:0 8px 0 0;">From</label>
+    <input type="date" id="start" name="start" value="{{ scope_fields.start }}" style="width:auto;display:inline-block;">
+    <label for="end" style="display:inline-block;margin:0 8px 0 12px;">Through</label>
+    <input type="date" id="end" name="end" value="{{ scope_fields.end }}" style="width:auto;display:inline-block;">
+    <label for="as_of" style="display:inline-block;margin:0 8px 0 12px;">or as of one date</label>
+    <input type="date" id="as_of" name="as_of" value="{{ scope_fields.as_of }}" style="width:auto;display:inline-block;">
+    <input type="hidden" name="package" value="{{ package }}">
+    <button type="submit" class="btn secondary" style="padding:6px 12px;">Preview this range</button>
+  </form>
+  <p style="margin-top:0;">
+    <strong>Package:</strong>
+    {% for option in packages %}
+      {% if option == package %}
+        <span class="badge">{{ option }}</span>
+      {% else %}
+        <a href="{% url 'export_archive' %}?package={{ option }}{% if scope_fields.start %}&amp;start={{ scope_fields.start }}{% endif %}{% if scope_fields.end %}&amp;end={{ scope_fields.end }}{% endif %}{% if scope_fields.as_of %}&amp;as_of={{ scope_fields.as_of }}{% endif %}">preview the {{ option }} package instead</a>
+      {% endif %}
+    {% endfor %}
+  </p>
+  <p class="muted">
+    The two packages are separate archives. The business book is the default; the personal-register
+    export is opt-in and is only ever built when you choose it.
+  </p>
+  <p class="muted">
+    <strong>Economic window:</strong>
+    {% if preview.request.mode == "as_of" %}
+      as of {{ window.end }} (balances through this date)
+    {% else %}
+      {{ window.start }} through {{ window.end }} inclusive ({{ window.days }} days)
+    {% endif %}
+    &middot; <strong>basis:</strong> {{ preview.request.basis }}
+    &middot; <strong>timezone:</strong> {{ preview.request.timezone }}
+    &middot; <strong>generated:</strong> {{ preview.request.generation_time }}
+  </p>
+  <p class="muted">
+    <strong>Business accounts in scope:</strong>
+    {% for a in accounts.business %}{{ a.ledger_code }} {{ a.name }}{% if not forloop.last %}, {% endif %}{% empty %}none{% endfor %}.
+    {% if accounts.personal_funding %}
+    <br><strong>Personal accounts that carried business activity</strong> (named with their coverage dates and reasons; their balances and full statements are not business figures):
+    {% for a in accounts.personal_funding %}{{ a.name }} ({{ a.type }}){% if not forloop.last %}, {% endif %}{% endfor %}.
+    {% endif %}
+    {% if accounts.personal_excluded %}
+    <br><strong>Personal accounts excluded entirely:</strong>
+    {% for a in accounts.personal_excluded %}{{ a.name }} ({{ a.type }}){% if not forloop.last %}, {% endif %}{% endfor %}.
+    {% endif %}
+  </p>
+  <p class="muted">{{ preview.request.scope_note }}</p>
+</div>
+
+<div class="{% if coverage.status_label == "Complete" %}card{% else %}caution{% endif %}">
+  <p style="margin-top:0;"><strong>History and reconciliation coverage — this window:</strong>
+    <span class="badge">{{ coverage.status_label }}</span>
+    <span class="muted">{{ coverage.reasons|length }} reason{{ coverage.reasons|length|pluralize }}</span>
+  </p>
+  {% if coverage.reasons %}
+  <ul style="margin:0 0 8px;padding-left:18px;">
+    {% for reason in coverage.reasons %}
+    <li>{{ reason.detail }}
+      {% if reason.account_name %}<em>({{ reason.account_name }}{% if reason.start %}, {{ reason.start }}–{{ reason.end }}{% endif %})</em>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <p class="muted" style="margin-bottom:0;">
+    The archive carries these coverage judgments in <code>statement_coverage.csv</code>,
+    <code>coverage_reasons.csv</code> and the manifest. A coverage label never changes an exported
+    amount, and an exported amount never closes a gap.
+  </p>
+</div>
+
+<div class="{% if cumulative.applies and cumulative.status_label == "Complete" %}card{% else %}caution{% endif %}">
+  <p style="margin-top:0;"><strong>Cumulative coverage — the history the carried-in balances are built from:</strong>
+    <span class="badge">{{ cumulative.status_label }}</span>
+    {% if cumulative.applies %}
+    <span class="muted">({{ cumulative.scope.start }} through {{ cumulative.scope.end }})</span>
+    {% endif %}
+  </p>
+  {% if cumulative.note %}<p class="muted" style="margin-bottom:0;">{{ cumulative.note }}</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0;">Ledger control totals this archive must reproduce</h2>
+  <table>
+    <thead><tr><th>Band</th><th>Debit</th><th>Credit</th><th>Balanced</th></tr></thead>
+    <tbody>
+      {% for band, totals in ledger.bands %}
+      <tr>
+        <td>{{ band }}</td>
+        <td>${{ totals.debit_cents|cents }}</td>
+        <td>${{ totals.credit_cents|cents }}</td>
+        <td>{% if totals.balanced %}yes{% else %}NO{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">
+    {{ ledger.entry_count }} posted entr{{ ledger.entry_count|pluralize:"y,ies" }}
+    ({{ ledger.period_line_count }} line{{ ledger.period_line_count|pluralize }} inside the window,
+    {{ ledger.carried_line_count }} carried in from before it).
+    {% if ledger.every_entry_balanced %}
+    Every entry's debits equal its credits, and the journal as a whole balances.
+    {% else %}
+    <strong>Unbalanced entries: {{ ledger.unbalanced_entry_ids|join:", " }}</strong> — the export
+    refuses to present an unbalanced journal as a clean one.
+    {% endif %}
+    Reversals and corrections stay in the export as posted rows with their links.
+  </p>
+</div>
+
+{% if omissions %}
+<div class="caution">
+  <h2 style="margin-top:0;">Disclosed omissions ({{ omissions|length }})</h2>
+  <p>These files are named in the preview, in <code>manifest.json</code> and in
+  <code>evidence_manifest.csv</code>. They do not vanish silently. To export the books as they
+  stand you must acknowledge them below.</p>
+  <div style="overflow-x:auto;">
+  <table>
+    <thead><tr><th>File</th><th>It stands for</th><th>Status</th><th>Why</th></tr></thead>
+    <tbody>
+      {% for row in omissions %}
+      <tr>
+        <td>{% if row.original_filename %}{{ row.original_filename }}{% elif row.filename_withheld_reason %}<span class="muted">name withheld</span>{% else %}(no file){% endif %}</td>
+        <td>{{ row.source_label }}{% if row.account_name %} <span class="muted">({{ row.account_name }})</span>{% endif %}</td>
+        <td>{{ row.status_label }}</td>
+        <td>{{ row.reason_text }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endif %}
+
+<h2>The evidence selection</h2>
+<p class="muted">
+  Preselected files are business evidence of this window and are included unless you deselect them.
+  A withheld, missing or changed file cannot be forced in: the preview shows what may be removed,
+  not what may be added. Changing a choice re-previews the export and issues a new approval.
+</p>
+
+<form method="post" action="{% url 'export_archive_preview' %}" id="export-form">
+  {% csrf_token %}
+  <input type="hidden" name="package" value="{{ package }}">
+  <input type="hidden" name="start" value="{{ scope_fields.start }}">
+  <input type="hidden" name="end" value="{{ scope_fields.end }}">
+  <input type="hidden" name="as_of" value="{{ scope_fields.as_of }}">
+  <input type="hidden" name="token" value="{{ token }}">
+
+  <div class="card">
+    <div style="overflow-x:auto;">
+    <table>
+      <thead><tr><th>Included</th><th>Evidence</th><th>Account</th><th>File</th><th>Status</th><th>Recorded hash</th><th>Observed hash</th></tr></thead>
+      <tbody>
+        {% for row in evidence %}
+        <tr>
+          <td>
+            {% if row.can_deselect %}
+              <label style="margin:0;">
+                <input type="radio" name="{{ decision_prefix }}{{ row.attachment_id }}" value="{{ decision_include}}" {% if row.include %}checked{% endif %}> include
+              </label>
+              <label style="margin:0 0 0 8px;">
+                <input type="radio" name="{{ decision_prefix }}{{ row.attachment_id }}" value="{{ decision_exclude }}" {% if not row.include %}checked{% endif %}> exclude
+              </label>
+            {% else %}
+              <span class="muted">not available to include</span>
+            {% endif %}
+          </td>
+          <td>{{ row.source_label }}<br><span class="muted">{{ row.kind }} · {{ row.attachment_id }}</span></td>
+          <td>{{ row.account_name|default:"—" }} <span class="muted">({{ row.scope_group }})</span></td>
+          <td>{% if row.original_filename %}{{ row.original_filename }}{% elif row.filename_withheld_reason %}<span class="muted">name withheld</span>{% else %}(no file){% endif %}</td>
+          <td>{{ row.status_label }}
+            {% if row.integrity_detail %}<br><span class="muted">{{ row.integrity_detail }}</span>{% endif %}</td>
+          <td><code>{{ row.recorded_sha256|slice:":16"|default:"—" }}</code></td>
+          <td><code>{{ row.observed_sha256|slice:":16"|default:"—" }}</code></td>
+        </tr>
+        {% if row.withheld_reason %}
+        <tr>
+          <td></td>
+          <td colspan="6" class="muted">Withheld: {{ row.reason_text }}</td>
+        </tr>
+        {% endif %}
+        {% empty %}
+        <tr><td colspan="7" class="muted">No source-evidence candidates are in scope for this package.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p style="margin-top:10px;">
+      <button type="submit" class="btn secondary" style="padding:6px 12px;">Apply these choices and re-preview</button>
+    </p>
+    <p class="muted" style="margin-bottom:0;">
+      Re-previewing issues a new approval bound to the new selection. The approval you already had
+      stops matching it.
+    </p>
+  </div>
+</form>
+
+<h2>The record files in this archive</h2>
+<div class="card">
+  <div style="overflow-x:auto;">
+  <table>
+    <thead><tr><th>File</th><th>Rows</th><th>Bytes</th><th>SHA-256</th></tr></thead>
+    <tbody>
+      {% for file in files %}
+      <tr>
+        <td>{{ file.path }}</td>
+        <td>{% if file.kind == "csv" %}{{ file.rows }}{% else %}— ({{ file.kind }}){% endif %}</td>
+        <td>{{ file.bytes }}</td>
+        <td><code>{{ file.sha256|slice:":16" }}</code></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted">
+    <code>README.md</code> and <code>manifest.json</code> are added when the archive is built.
+    Money is exact integer cents in <code>*_cents</code> columns.
+    {% if package == "business" %}
+    <code>journal_entries.csv</code> and <code>journal_lines.csv</code> sum to the control totals above.
+    {% else %}
+    This register package carries no business journal: those files belong to the business book.
+    {% endif %}
+  </p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0;">What this package keeps out, and why</h2>
+  <p><strong>Carries:</strong></p>
+  <ul style="margin:0 0 10px;padding-left:18px;">
+    {% for item in privacy.included %}<li>{{ item }}</li>{% endfor %}
+  </ul>
+  <p><strong>Does not carry:</strong></p>
+  <ul style="margin:0 0 10px;padding-left:18px;">
+    {% for item in privacy.excluded %}<li>{{ item }}</li>{% endfor %}
+  </ul>
+  <p class="muted" style="margin-bottom:0;">{{ privacy.rule }}</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0;">What this archive claims</h2>
+  <ul style="margin:0 0 6px;padding-left:18px;">
+    {% for key, claim in claims.items %}<li style="overflow-wrap:anywhere;"><code>{{ key }}</code> — {{ claim }}</li>{% endfor %}
+  </ul>
+  <p class="muted" style="margin-bottom:0;overflow-wrap:anywhere;">
+    Selection digest: <code>{{ preview.selection_digest }}</code>
+    (record files <code>{{ preview.records_digest|slice:":16" }}…</code>,
+    evidence <code>{{ preview.evidence_digest|slice:":16" }}…</code>).
+    The download rebuilds the archive and refuses if this digest no longer matches.
+  </p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0;">Target adapters — GnuCash and QuickBooks Online</h2>
+  {% if package == "business" %}
+  <p class="muted">
+    The same approved business selection can also be rendered as GnuCash and QuickBooks Online
+    import files. Those files are adapters of this archive, never a second book of record, and
+    they are generated only from an archive this page's flow approved.
+  </p>
+  <p style="margin-bottom:0;">
+    <a class="btn secondary" style="padding:6px 12px;"
+       href="{% url 'export_adapters' %}?package={{ package }}{% if scope_fields.start %}&amp;start={{ scope_fields.start }}{% endif %}{% if scope_fields.end %}&amp;end={{ scope_fields.end }}{% endif %}{% if scope_fields.as_of %}&amp;as_of={{ scope_fields.as_of }}{% endif %}">Preview the target adapters for this selection</a>
+    <span class="muted">that page previews the adapter contract and issues its own approval
+      token: an adapter build is refused without the preview you approved there, exactly like
+      this download is refused without the preview you approve here.</span>
+  </p>
+  {% else %}
+  <p class="muted" style="margin-bottom:0;">
+    The <code>{{ package }}</code> register has no target adapters: adapters are generated from
+    the business archive, and v1 personal finance stops at classification and balances
+    (V1_PORTABILITY.md rule 6).
+  </p>
+  {% endif %}
+</div>
+
+<form method="post" action="{% url 'export_archive_download' %}">
+  {% csrf_token %}
+  <input type="hidden" name="package" value="{{ package }}">
+  <input type="hidden" name="start" value="{{ scope_fields.start }}">
+  <input type="hidden" name="end" value="{{ scope_fields.end }}">
+  <input type="hidden" name="as_of" value="{{ scope_fields.as_of }}">
+  <input type="hidden" name="token" value="{{ token }}">
+  {% for row in evidence %}
+    {% if row.can_deselect %}
+    <input type="hidden" name="{{ decision_prefix }}{{ row.attachment_id }}"
+           value="{% if row.include %}{{ decision_include }}{% else %}{{ decision_exclude }}{% endif %}">
+    {% endif %}
+  {% endfor %}
+  <div class="card">
+    <p style="margin-top:0;">
+      {% if acknowledge_required %}
+        <label style="display:block;">
+          <input type="checkbox" name="acknowledge_omissions" value="1">
+          I have read the {{ integrity_omissions|length }} source-file omission{{ integrity_omissions|length|pluralize }} above
+          (missing, changed or unreadable evidence) and want the archive exported as the books stand.
+        </label>
+      {% else %}
+        <input type="hidden" name="acknowledge_omissions" value="1">
+      {% endif %}
+    </p>
+    <button type="submit" class="btn">Download this approved archive</button>
+    <p class="muted" style="margin-bottom:0;">
+      The download rebuilds the archive from the books as they are now and compares it with the
+      digest this preview signed. If any selected file's bytes changed, any attachment choice
+      differs, or any journal fact changed since this preview, nothing is downloaded and you
+      preview again.
+    </p>
+  </div>
+</form>
+{% endblock %}

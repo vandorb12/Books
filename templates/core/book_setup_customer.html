@@ -1,0 +1,75 @@
+{# M13-004 slice A step 4 partial (DEC-ONBOARD-006): client, service, rate; engagement internal; advanced collapsed; visible Skip. #}
+<p class="muted">Books links your client and service for you — there is no
+  separate engagement page to fill in. Existing clients and services are
+  reused, never duplicated.</p>
+{% if customer.saved %}
+<p class="muted">Saved choice · {{ customer.saved.client_name }} ·
+  {{ customer.saved.service_name }}. Changing this here never rewrites saved
+  rate history.</p>
+{% endif %}
+{% if customer.skipped %}
+<p class="muted">This step was skipped earlier. Saving now completes it;
+  nothing from the skip needs to be undone.</p>
+{% endif %}
+<form method="post" id="guide-step-form" data-guide-step="first_client">{% csrf_token %}
+  <input type="hidden" name="revision" value="{{ revision }}">
+  {% if step_form.non_field_errors %}<div class="caution" role="alert">
+    {% for error in step_form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+  </div>{% endif %}
+  <fieldset>
+    <legend>Who do you work for?</legend>
+    <p>{{ step_form.client_choice }}
+      {% for error in step_form.client_choice.errors %}<span class="error" role="alert">{{ error }}</span>{% endfor %}</p>
+    <p>{{ step_form.new_client_name.label_tag }}{{ step_form.new_client_name }}
+      {% for error in step_form.new_client_name.errors %}<span class="error" role="alert">{{ error }}</span>{% endfor %}
+      <span class="muted">{{ step_form.new_client_name.help_text }}</span></p>
+  </fieldset>
+  <fieldset>
+    <legend>What kind of work?</legend>
+    <p>{{ step_form.service_choice }}
+      {% for error in step_form.service_choice.errors %}<span class="error" role="alert">{{ error }}</span>{% endfor %}</p>
+    <p>{{ step_form.new_service_name.label_tag }}{{ step_form.new_service_name }}
+      {% for error in step_form.new_service_name.errors %}<span class="error" role="alert">{{ error }}</span>{% endfor %}
+      <span class="muted">{{ step_form.new_service_name.help_text }}</span></p>
+  </fieldset>
+  <p>{{ step_form.hourly_rate.label_tag }}{{ step_form.hourly_rate }}
+    {% for error in step_form.hourly_rate.errors %}<span class="error" role="alert">{{ error }}</span>{% endfor %}
+    <span class="muted">{{ step_form.hourly_rate.help_text }}</span></p>
+  <p>{{ step_form.effective_from.label_tag }}{{ step_form.effective_from }}
+    {% for error in step_form.effective_from.errors %}<span class="error" role="alert">{{ error }}</span>{% endfor %}
+    <span class="muted">{{ step_form.effective_from.help_text }}</span></p>
+  {% if customer.rate_rows %}
+  <div class="card" aria-label="Rates already saved in this book">
+    <h3>Rates already saved in this book</h3>
+    <ul>
+      {% for row in customer.rate_rows %}
+      <li>{{ row.client_name }} · {{ row.service_name }} ·
+        {% for rate in row.rates %}{{ rate.label }}/hour from {{ rate.effective_from }}{% if rate.weekend_label %} (weekends {{ rate.weekend_label }}/hour){% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}
+        — <a href="{{ row.review_url }}" target="_blank" rel="noopener">review rates in another tab</a></li>
+      {% endfor %}
+    </ul>
+    <p class="muted">Books reuses a rate that matches exactly. It never
+      replaces or rewrites a saved rate here; changing a saved rate goes
+      through <strong>Correct rate</strong> on the engagement page, which
+      keeps the old rate in history.</p>
+  </div>
+  {% endif %}
+  <details{% if step_form.weekend_rate.errors %} open{% endif %}>
+    <summary>Advanced settings (optional)</summary>
+    <p>{{ step_form.weekend_rate.label_tag }}{{ step_form.weekend_rate }}
+      {% for error in step_form.weekend_rate.errors %}<span class="error" role="alert">{{ error }}</span>{% endfor %}
+      <span class="muted">{{ step_form.weekend_rate.help_text }}</span></p>
+    <p class="muted">Manage the full client, service and engagement records
+      any time: <a href="{% url 'client_list' %}" target="_blank" rel="noopener">clients</a>,
+      <a href="{% url 'service_list' %}" target="_blank" rel="noopener">service menu</a>,
+      <a href="{% url 'engagement_list' %}" target="_blank" rel="noopener">engagements</a>.</p>
+  </details>
+  <div class="row">
+    {% if show_continue %}<button class="btn" type="submit" name="action" value="continue">Continue</button>{% endif %}
+    {% if show_back %}<button class="btn secondary" type="submit" name="action" value="back" formnovalidate>Back</button>{% endif %}
+    {% if not customer.saved %}<button class="btn secondary" type="submit" name="action" value="skip" formnovalidate>Skip for now</button>{% endif %}
+    <button class="btn secondary" type="submit" name="action" value="exit">Save and exit</button>
+  </div>
+</form>
+<p class="help">Continue saves your client, service and rate in one step and
+  links them for you. Skip for now creates nothing; you can add this later.</p>

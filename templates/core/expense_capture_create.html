@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Capture expense{% endblock %}
+{% block content %}
+<h1>Capture an expense</h1>
+<p class="muted">
+  Record it now, sort out the details later. The date, a vendor or
+  description, a positive amount, and a business purpose are required. Amount
+  is stored as exact USD cents. Category, payment source, and funding account
+  can be filled in now or during review. A receipt can be attached on the next
+  page. Nothing is posted to the books from this form.
+</p>
+<form method="post">
+  {% csrf_token %}
+  {{ form.capture_token }}
+  {% if form.non_field_errors %}
+    <div class="messages"><li class="error">{{ form.non_field_errors }}</li></div>
+  {% endif %}
+  {{ form.as_p }}
+  <div class="row">
+    <button type="submit" class="btn">Capture expense</button>
+    <a class="btn secondary" href="{% url 'expense_capture_list' %}">Cancel</a>
+  </div>
+</form>
+{% if existing_capture %}
+<div class="caution">
+  This form already saved capture
+  <a href="{% url 'expense_capture_detail' existing_capture.pk %}">#{{ existing_capture.pk }}</a>
+  ({{ existing_capture.capture_date|date:"Y-m-d" }} · ${{ existing_capture.amount_cents|cents }} ·
+  {{ existing_capture.vendor|default:existing_capture.description }}).
+  It was left exactly as it was: nothing was changed and nothing was posted.
+  Open it to review the saved facts, or start a new capture for a different purchase.
+</div>
+{% endif %}
+<p class="help">
+  If you submit this same form twice (for example after a slow connection),
+  the second submit returns the capture you already made instead of creating
+  a duplicate. If you change the details and resubmit the same form, the
+  change is refused and the saved capture stays as it was. A new capture form
+  starts a new, separate record.
+</p>
+{% endblock %}

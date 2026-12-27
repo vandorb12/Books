@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Correct funded invoice{% endblock %}
+{% block content %}
+<h1>Correct invoice {{ invoice.number|default:invoice.pk }}</h1>
+<p class="muted">Every funding source is shown first. Nothing changes until you propose and then confirm.</p>
+
+<h2>Funding sources ({{ preview.sources|length }})</h2>
+<table>
+  <thead><tr><th>Receipt</th><th>Amount applied</th><th>Funding kind</th></tr></thead>
+  <tbody>
+    {% for s in preview.sources %}
+    <tr>
+      <td><a href="{% url 'payment_detail' s.payment.pk %}">#{{ s.payment.pk }}</a></td>
+      <td>${{ s.amount_cents|cents }}</td>
+      <td>{{ s.funding_kind }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p>Original total: <strong>${{ preview.original_total_cents|cents }}</strong> · Applied: <strong>${{ preview.applied_cents|cents }}</strong></p>
+
+{% if not invoice.retracted_at %}
+<div class="card">
+  <h2>Record external retraction (needed for a replacement)</h2>
+  <form method="post" action="{% url 'funded_correction_retract' invoice.pk %}">
+    {% csrf_token %}
+    {{ retract_form.as_p }}
+    <button type="submit" class="btn secondary">Record retraction</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Propose a funded correction</h2>
+  <form method="post" action="{% url 'funded_correction_propose' invoice.pk %}">
+    {% csrf_token %}
+    {{ propose_form.as_p }}
+    <h3>Corrected service hours (same-number method)</h3>
+    {% if hours_form.non_field_errors %}
+    <ul class="errors">{% for e in hours_form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>
+    {% endif %}
+    {{ hours_form.as_p }}
+    <div class="row">
+      <button type="submit" class="btn">Propose correction</button>
+      <a class="btn secondary" href="{% url 'invoice_detail' invoice.pk %}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

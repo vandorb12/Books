@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Funded corrections{% endblock %}
+{% block content %}
+<h1>Funded invoice corrections</h1>
+<p class="muted">These invoices already have real payments. Correcting them must move the real receipts, not invent new ones. Review each proposal before confirming.</p>
+<p><a class="btn" href="{% url 'receivables' %}">Receivables</a> <a class="btn" href="{% url 'payment_list' %}">Payments</a></p>
+
+{% if proposals %}
+<table>
+  <thead><tr><th>Original invoice</th><th>Client</th><th>Method</th><th>Reason</th><th>Opened</th><th></th></tr></thead>
+  <tbody>
+    {% for p in proposals %}
+    <tr>
+      <td><a href="{% url 'invoice_detail' p.original.pk %}">{{ p.original.number|default:p.original.pk }}</a></td>
+      <td>{{ p.original.client.name }}</td>
+      <td>{{ p.get_mode_display }}</td>
+      <td>{{ p.reason }}</td>
+      <td>{{ p.created_at|date:"Y-m-d" }}</td>
+      <td><a class="btn small" href="{% url 'funded_correction_detail' p.pk %}">Review</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">No funded corrections are open.</p>{% endif %}
+{% endblock %}

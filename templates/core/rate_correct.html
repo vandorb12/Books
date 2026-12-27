@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Correct rate</h1>
+<p><a href="{% url 'engagement_detail' original.engagement_id %}">Back to {{ original.engagement.description }}</a></p>
+<div class="card">
+  <h2>Saved rate</h2>
+  <p>{{ original.effective_from }} — {{ original }}</p>
+  <p class="help">This entry will remain visible as superseded. The corrected entry will be used for future billing. A finalized invoice must be corrected through its own invoice flow.</p>
+</div>
+<div class="card">
+  <h2>Replacement</h2>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {{ field.errors }}
+      {% if field.help_text %}<p class="help">{{ field.help_text }}</p>{% endif %}
+    {% endfor %}
+    <div class="row"><button class="btn" type="submit">Save correction</button></div>
+  </form>
+</div>
+{% endblock %}

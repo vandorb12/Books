@@ -1,0 +1,60 @@
+<details id="week-guide">
+  <summary>Help with this work week</summary>
+  <div id="week-lesson">
+    <p class="guide-path">Timekeeping &nbsp; / &nbsp; Work week</p>
+    <h2 id="guide-title">Help with this work week</h2>
+    <p>Check hours → Confirm → Add to invoice</p>
+    <div class="guide-next">
+      {% if invoice_allocation %}
+        {% with invoice=invoice_allocation.invoice %}
+        {% if invoice.status == 'draft' and not invoice.abandoned_at %}
+          {% if invoice.replacement_for_id %}
+          <strong>Part of a correction</strong>
+          <p>Open the replacement draft and check the original invoice before continuing. Keep the week linked while you review the correction.</p>
+          {% else %}
+          <strong>Reserved by a draft</strong>
+          <p>Open the draft. Keep this week there to bill it, or remove it from the draft first to change the hours. Removing the reservation keeps your time record.</p>
+          {% endif %}
+        {% else %}
+          <strong>Check the linked invoice</strong>
+          <p>Review its status and correction history. For issued work, start any correction on the invoice so the original PDF and payment history stay intact.</p>
+        {% endif %}
+        {% endwith %}
+      {% elif legacy_covered %}
+        <strong>Already covered</strong>
+        <p>Compare the dates with the reviewed legacy invoice. Editing is blocked to prevent billing the same work twice.</p>
+      {% elif ww.status == 'skipped' %}
+        <strong>Set aside</strong>
+        <p>To record work, give a reason and tick the acknowledgment before reopening. Check the saved hours and confirm again to make positive hours available.</p>
+      {% elif ww.status == 'confirmed' %}
+        {% if effective_hours > 0 %}
+        <strong>Ready for an invoice</strong>
+        <p>Choose this week in a draft for the same client. Check the rate before creating the PDF. Confirmation alone sends nothing.</p>
+        {% else %}
+        <strong>No hours to bill</strong>
+        <p>Zero records a completed review. If you worked this week, reopen it and add the missing time.</p>
+        {% endif %}
+        <p>To fix a mistake, give a reason and choose Change confirmed hours. The week leaves billing until you confirm again. History keeps both decisions.</p>
+      {% else %}
+        <strong>Is the saved total right?</strong>
+        <p>Leave all four fields blank to confirm it. Otherwise enter the date, category and change in hours. The note is optional.</p>
+        <p id="guide-preview" hidden></p>
+        <p>If another tab changes the week, compare the saved hours and your entry. Check Saved adjustments before entering the change again.</p>
+      {% endif %}
+    </div>
+    {% if ww.status == 'needs_confirmation' and not invoice_allocation and not legacy_covered %}
+      <h3>What will I save?</h3>
+      <p><b>Confirm</b> saves any entered change and finishes review. Positive hours become available for a draft. Zero closes the week without billable time.</p>
+      <p><b>Save adjustment only</b> keeps the week open. Use it for each extra change, then confirm once.</p>
+      <p><b>Skip</b> sets the week aside and discards unsaved entries. Reopen it later if needed.</p>
+    {% endif %}
+    <p class="guide-links"><a href="{% url 'help_center' %}#hours" target="_blank" rel="noopener">Work week manual ↗</a> · <a href="{% url 'help_center' %}" target="_blank" rel="noopener">Search both manuals ↗</a> (new tab)</p>
+    <h3>How hours add up</h3>
+    <p>Start with the baseline. Add all saved adjustments to get the effective hours. For example, 40 hours minus 2 gives 38. Holidays are reminders. Enter any time off yourself.</p>
+    <p>Check Saved adjustments for the numbers and History for earlier decisions.</p>
+    <p><b>Saved from</b> names the sign-in that recorded each saved row, so a change made in another tab or browser is recognizable. Two sign-ins, even with the same browser name, get different references. A row changed through an invoice correction also names that correction. It is context only: it never decides what you may change, and it is not written to invoices or book exports.</p>
+  </div>
+</details>
+<dialog id="week-panel" aria-labelledby="guide-title">
+  <div class="panel-bar"><button class="btn secondary" type="button" autofocus>Close</button></div>
+</dialog>

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Review receipt — {{ payment.client.name }}{% endblock %}
+{% block content %}
+<h1>Review the ledger split of this receipt</h1>
+
+<div class="card">
+  <h2 style="margin-top:0;">Receipt facts (fixed — this page cannot change them)</h2>
+  <p><strong>{{ payment.client.name }}</strong> paid <strong>${{ payment.amount_cents|cents }} {{ payment.currency }}</strong></p>
+  <p>Confirmed receipt date: {{ payment.received_on|default:"— not yet confirmed —" }}</p>
+  <p>Receiving account: {{ payment.destination_account.name|default:"— not confirmed —" }}</p>
+  <p>Reference: {{ payment.reference|default:"—" }}</p>
+  <p>Evidence note: {{ payment.evidence_note|default:"—" }}</p>
+  <p class="muted">Applied to invoices so far: ${{ payment.consumed_cents|cents }}. This review is about what the receipt <em>is</em> in the ledger, separate from which invoices it later pays.</p>
+</div>
+
+{% if status.reviewed %}
+<div class="card">
+  <h2 style="margin-top:0;">Accepted ledger review — immutable</h2>
+  <table>
+    <thead><tr><th>Component</th><th>Amount</th></tr></thead>
+    <tbody>
+      {% for row in component_rows %}
+      <tr><td>{{ row.label }}</td><td>${{ row.cents|cents }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">These amounts were explicitly reviewed and recorded once. A later mistake is fixed through a correction, never by re-reviewing this receipt.</p>
+  {% if entry_id %}<p><a class="btn secondary" href="{% url 'journal_entry' entry_id %}">Open the journal entry</a></p>{% endif %}
+</div>
+{% else %}
+  {% if gate %}
+  <div class="caution">{{ gate }}</div>
+  <p>
+    <a href="{% url 'payment_detail' payment.pk %}">Open the payment page</a>
+    {% if entry_id %} · <a href="{% url 'journal_entry' entry_id %}">Open the journal entry it already stands on</a>{% endif %}
+  </p>
+  {% endif %}
+
+  {% if offer %}
+  <div class="card">
+    <h2 style="margin-top:0;">What did this receipt consist of?</h2>
+    <p class="muted">Enter all four amounts. Every field starts blank on purpose: a blank field is an unresolved fact, never a guess or a split-by-share allocation. A typed <strong>0</strong> means “explicitly none of this kind”. The four amounts must add up to ${{ payment.amount_cents|cents }} exactly.</p>
+    <form method="post">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<ul class="errorlist">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      {% for field, label, explanation in field_pairs %}
+      <label for="{{ field.id_for_label }}">{{ label }} ({{ payment.currency }})</label>
+      {{ field }}
+      {% if field.errors %}<ul class="errorlist">{% for e in field.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      <p class="help">{{ explanation }}</p>
+      {% endfor %}
+      <label for="id_reason">Why are these amounts right?</label>
+      {{ form.reason }}
+      {% if form.reason.errors %}<ul class="errorlist">{% for e in form.reason.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      <label for="id_note">Note (optional)</label>
+      {{ form.note }}
+      <div class="row">
+        <button class="btn" type="submit">Preview the exact effect</button>
+        <a class="btn secondary" href="{% url 'payment_detail' payment.pk %}">Back to the payment</a>
+      </div>
+      <p class="muted">Previewing records nothing. Only the confirmation on the next step records anything, and it records once.</p>
+    </form>
+  </div>
+  {% endif %}
+{% endif %}
+
+<p style="margin-top:24px;"><a href="{% url 'receipt_review_queue' %}">← All receipt reviews</a></p>
+{% endblock %}

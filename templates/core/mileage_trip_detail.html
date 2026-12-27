@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Mileage Trip — {{ trip.client.name }}</h1>
+<div class="card">
+  <p>
+    <strong>Date:</strong> {{ trip.trip_date|date:"Y-m-d" }}<br>
+    <strong>From:</strong> {{ trip.start_location }}<br>
+    <strong>To:</strong> {{ trip.destination }}<br>
+    <strong>Purpose:</strong> {{ trip.purpose|default:"—" }}<br>
+    <strong>Entered miles:</strong> {{ trip.entered_miles }} mi<br>
+    {% if trip.engagement %}<strong>Engagement:</strong> {{ trip.engagement.description }}<br>{% endif %}
+    <strong>Status:</strong> <span class="badge">{{ trip.billing_status }}</span><br>
+    <strong>Rate:</strong> <span class="badge off">Rate pending (OPEN-MILE-001)</span>
+  </p>
+</div>
+
+{% if trip.odometer_start is not None or trip.odometer_end is not None %}
+<h2>Odometer</h2>
+<p>
+  Start: {{ trip.odometer_start|default:"—" }} | End: {{ trip.odometer_end|default:"—" }}
+  {% if odometer_diff is not None %}
+    | Difference: {{ odometer_diff }} mi
+  {% endif %}
+</p>
+{% if odometer_mismatch %}
+<div class="alert alert-warning">
+  <strong>⚠ Odometer mismatch:</strong> The odometer difference ({{ odometer_diff }} mi)
+  does not match the entered miles ({{ trip.entered_miles }} mi).
+  The entered miles are preserved as the source quantity; the difference is shown for review only.
+</div>
+{% endif %}
+{% endif %}
+
+<h2>Billing</h2>
+{% if allocations %}
+<ul>
+  {% for a in allocations %}
+  <li>{{ a.invoice.client.name }} — invoice #{{ a.invoice.pk }} ({{ a.invoice.get_status_display }}) — {{ a.entered_miles_snapshot }} mi</li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="muted">Not reserved by any invoice yet.</p>
+{% endif %}
+<p class="muted">Rate-dependent billing is blocked until OPEN-MILE-001 is resolved. A missing rate is not zero dollars.</p>
+
+<p><a href="{% url 'mileage_trip_list' %}">← Back to trips</a></p>
+{% endblock %}

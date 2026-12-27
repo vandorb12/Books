@@ -1,0 +1,17 @@
+[Unit]
+Description=Books local network decision
+
+[Service]
+ExecStart=/usr/bin/python3.12 -I -B -S /opt/books/network_operator.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+RuntimeMaxSec=15
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ReadWritePaths=/var/lib/books-network
+InaccessiblePaths=-/var/lib/books-ca -/var/lib/books -/var/lib/books-init
+RestrictAddressFamilies=AF_UNIX AF_NETLINK

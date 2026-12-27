@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% block title %}{{ account.name }} statement coverage{% endblock %}
+{% block content %}
+<h1>{{ account.name }} — statement date coverage</h1>
+<p class="help">
+  <a href="{% url 'account_list' %}">Accounts</a>
+  · <a href="{% url 'account_register' account.pk %}">{{ account.name }} register</a>
+  · <a href="{% url 'account_reconcile' account.pk %}">{{ account.name }} reconciliation</a>
+  · <a href="{% url 'journal' %}">Journal</a>
+</p>
+<p class="help">
+  This page reads only. It answers one question for this account ({{ balance_noun }}, {{ account.currency }}):
+  which days in a range you choose are currently verified statement coverage, which are reconstructed history,
+  which were reviewed but are no longer verified, and which have no confirmed coverage — each with its reason.
+  It confirms nothing, rechecks nothing, unlocks nothing, posts nothing and changes nothing.
+</p>
+
+{% if return_url %}
+<div class="caution" data-report-return="1">
+  <strong>Opened from a report coverage notice.</strong>
+  {% if linked_dates %}The dates below were prefilled from the report link and are yours to change.{% endif %}Nothing was confirmed, rechecked, unlocked, posted or changed by opening it.
+  <a href="{{ return_url }}">Return to the report with its dates unchanged</a>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Choose the dates to judge</h2>
+  {% if linked_dates %}
+  <p class="help">The start and end dates were filled from the report link and can be changed. Nothing is prefilled from a checkpoint or an earlier review, and no range is ever guessed for you. A missing, malformed or reversed pair gets an error and no coverage is shown.</p>
+  {% else %}
+  <p class="help">Type an inclusive start and end date yourself. Nothing is prefilled from a checkpoint, an earlier review or a report, and no range is ever guessed for you. A missing, malformed or reversed pair gets an error and no coverage is shown.</p>
+  {% endif %}
+  <form method="get">
+    {% if return_url %}<input type="hidden" name="return_to" value="{{ return_url }}">{% endif %}
+    {% if form.non_field_errors %}<ul class="errorlist">{{ form.non_field_errors }}</ul>{% endif %}
+    {{ form.as_p }}
+    <p class="row">
+      <button class="btn" type="submit">Show coverage (reads only)</button>
+    </p>
+  </form>
+</div>
+
+{% if coverage %}
+<div class="card">
+  <h2>Coverage of {{ coverage.requested_range.start }} → {{ coverage.requested_range.end }} ({{ coverage.requested_range.days }} days) — nothing was written</h2>
+  <table>
+    <tr><th>Verified checkpoint anchor</th>
+      <td>
+        {% if checkpoint %}
+          checkpoint revision {{ checkpoint.revision }} · closing {{ checkpoint.closing_date }} · ${{ checkpoint.closing_display }}
+          <span class="help">reviewed by {{ checkpoint.reviewer|default:"—" }}{% if checkpoint.source_ref %} · source {{ checkpoint.source_ref }}{% endif %}</span>
+          <p class="help"><span class="badge">anchor only</span> A verified closing balance is an anchor, not coverage: the anchor alone establishes no covered date, and it never turns earlier history into coverage.</p>
+        {% elif coverage.checkpoint_status == "not_a_verified_checkpoint" %}
+          <span class="badge off">No usable verified checkpoint</span>
+          <p class="help">{{ coverage.checkpoint_reason }}</p>
+        {% else %}
+          <span class="badge off">No opening checkpoint lineage</span>
+          <p class="help">{{ coverage.checkpoint_reason }}</p>
+        {% endif %}
+      </td></tr>
+  </table>
+  <p class="help">{{ coverage.claims.coverage_note }}</p>
+  <p class="help">Reconstructed history restates earlier statements against the verified checkpoint and is never counted as verified forward coverage. A fully covered range may contain both. A period can balance exactly and still have no source coverage.</p>
+</div>
+
+<div class="card">
+  <h2>Day summary for the requested range</h2>
+  <table>
+    <tr><th>Requested days</th><td>{{ coverage.day_summary.requested_days }}</td></tr>
+    <tr><th>Verified days</th><td>{{ coverage.day_summary.verified_days }} (verified forward {{ coverage.day_summary.verified_forward_days }} · reconstructed {{ coverage.day_summary.reconstructed_days }} · checkpoint anchor days counted {{ coverage.day_summary.checkpoint_anchor_days }})</td></tr>
+    <tr><th>Reviewed but stale</th><td>{{ coverage.day_summary.stale_review_days }}</td></tr>
+    <tr><th>Unknown saved lineage</th><td>{{ coverage.day_summary.unknown_lineage_days }}</td></tr>
+    <tr><th>No confirmed coverage</th><td>{{ coverage.day_summary.unreviewed_days }}</td></tr>
+    <tr><th>Gap days</th><td>{{ coverage.day_summary.gap_days }} in {{ coverage.day_summary.gap_count }} gap{{ coverage.day_summary.gap_count|pluralize }}</td></tr>
+  </table>
+  <p class="help">
+    <strong>{% if coverage.claims.requested_range_fully_covered %}Every day in the requested range is named by currently verified, evidence-backed review coverage.{% else %}This range is not fully covered: the gaps below name what is missing and why.{% endif %}</strong>
+  </p>
+  <p class="help">Stale means a stored review still exists but its accepted lineage no longer resolves against today's records. Unknown means a stored checkpoint or review names these dates without readable saved evidence lineage. Neither is silently treated as verified, and neither is silently treated as never reviewed.</p>
+</div>
+
+<div class="card">
+  <h2>Currently verified coverage ranges ({{ verified_ranges|length }} shown)</h2>
+  <table>
+    <tr><th>Range</th><th>Days</th><th>Coverage class</th></tr>
+    {% for range in verified_ranges %}
+    <tr>
+      <td>{{ range.start }} → {{ range.end }}</td>
+      <td>{{ range.days }}</td>
+      <td>{% for label in range.class_labels %}<span class="badge">{{ label }}</span> {% endfor %}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="3">No currently verified statement coverage names any date in this range. A verified opening balance alone is not a covered date.</td></tr>
+    {% endfor %}
+  </table>
+  {% if verified_ranges_truncated %}
+  <p class="help">The first {{ verified_ranges|length }} verified ranges are shown; the day summary above counts every day.</p>
+  {% endif %}
+  <h2>Earliest and latest verified dates — bounds, not continuity</h2>
+  <table>
+    <tr><th>Verified forward bounds</th><td>{{ coverage.claims.earliest_verified_forward_date|default:"—" }} → {{ coverage.claims.latest_verified_forward_date|default:"—" }}</td></tr>
+    <tr><th>Reconstructed bounds</th><td>{{ coverage.claims.earliest_reconstructed_date|default:"—" }} → {{ coverage.claims.latest_reconstructed_date|default:"—" }}</td></tr>
+    <tr><th>Checkpoint anchor date</th><td>{{ coverage.claims.checkpoint_anchor_date|default:"—" }}{% if coverage.claims.checkpoint_anchor_counted_in_range %} <span class="badge">counted in range</span>{% endif %}</td></tr>
+  </table>
+  <p class="help">Earliest and latest dates are bounds only: gaps can sit between them, and a fully covered range may contain both forward and reconstructed coverage. These bounds are never a claim of full-year or full-history coverage.</p>
+</div>
+
+{% if coverage.verified_range_overlaps %}
+<div class="caution">
+  <strong>These dates are named by more than one verified coverage range.</strong>
+  <table>
+    <tr><th>Overlap</th><th>Days</th><th>Sources</th><th>Why this is shown</th></tr>
+    {% for overlap in coverage.verified_range_overlaps %}
+    <tr>
+      <td>{{ overlap.start }} → {{ overlap.end }}</td>
+      <td>{{ overlap.days }}</td>
+      <td>{% for source in overlap.sources %}{{ source }}{% if not forloop.last %} · {% endif %}{% endfor %}</td>
+      <td>{{ overlap.reason }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p>An accepted review never produced these ranges over one another. An overlap is a review decision to make, never a silent merge here.</p>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Gaps inside the requested range ({{ gaps|length }} shown)</h2>
+  <table>
+    <tr><th>Gap</th><th>Days</th><th>Kind</th><th>Why</th></tr>
+    {% for gap in gaps %}
+    <tr>
+      <td>{{ gap.start }} → {{ gap.end }}</td>
+      <td>{{ gap.days }}</td>
+      <td><span class="badge off">{{ gap.kind_label }}</span></td>
+      <td>{{ gap.reason }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="4">No gap: every day in the requested range is named by currently verified coverage.</td></tr>
+    {% endfor %}
+  </table>
+  {% if gaps_truncated %}
+  <p class="help">The first {{ gaps|length }} gaps are shown; {{ coverage.day_summary.gap_count }} gaps were reported in total.</p>
+  {% endif %}
+  <p class="help">Every gap lies inside the dates you asked about. Dates outside your range are not judged here, and coverage that exists earlier or later is reported through these gaps' reasons.</p>
+</div>
+
+<div class="card">
+  <h2>Review lineage as saved ({{ entry_rows|length }} entries shown)</h2>
+  <table>
+    <tr><th>Checkpoint · review</th><th>Saved range</th><th>Counts today</th><th>Class</th><th>Why</th></tr>
+    {% for entry in entry_rows %}
+    <tr{% if not entry.verified %} class="inactive"{% endif %}>
+      <td>checkpoint {{ entry.reconciliation_id }} · revision {{ entry.review_revision }}</td>
+      <td>{{ entry.range_text }}</td>
+      <td>{% if entry.verified %}yes{% else %}no{% endif %}</td>
+      <td>{{ entry.class_label|default:"—" }}</td>
+      <td>{{ entry.reason|default:"saved lineage resolves today" }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="5">No accepted review of this account saved any coverage lineage.</td></tr>
+    {% endfor %}
+  </table>
+  {% if entries_truncated %}
+  <p class="help">The first {{ entry_rows|length }} saved lineage entries are shown.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Reviewed periods of this account ({{ period_rows|length }} shown)</h2>
+  <table>
+    <tr><th>Checkpoint id</th><th>Period</th><th>Stored status</th><th>Effective status (derived, reads only)</th><th>Lineage</th><th>Coverage today</th><th>Accepted reviews</th><th></th></tr>
+    {% for period in period_rows %}
+    <tr{% if period.is_locked %} class="inactive"{% endif %}>
+      <td>{{ period.reconciliation_id }}</td>
+      <td>{{ period.period_start }} → {{ period.period_end }}{% if not period.overlaps_requested_range %} <span class="help">(outside your range)</span>{% endif %}</td>
+      <td>{{ period.stored_status_label }}{% if period.is_locked %} <span class="badge off">locked</span>{% endif %}</td>
+      <td>
+        {{ period.effective_label }}
+        {% if period.stale_reason %}<p class="help">{{ period.stale_reason }}</p>{% endif %}
+      </td>
+      <td>{{ period.lineage_kind_label }}{% if period.coverage_class_label %} · <span class="badge">{{ period.coverage_class_label }}</span>{% endif %}</td>
+      <td>{% if period.lineage_counts_today %}lineage resolves{% else %}does not count{% endif %}</td>
+      <td>{{ period.accepted_review_count }}</td>
+      <td><a href="{% url 'account_reconcile_history' account.pk period.reconciliation_id %}">Review history</a></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="8">This account has no reviewed statement period yet, so nothing here is verified coverage. Transaction dates and balances never create coverage on their own.</td></tr>
+    {% endfor %}
+  </table>
+  {% if periods_truncated %}
+  <p class="help">The {{ period_rows|length }} earliest periods are shown; every period keeps its stable id.</p>
+  {% endif %}
+  {% for period in period_rows %}{% if period.unknown_ranges %}
+  <h2>Unknown dates around checkpoint {{ period.reconciliation_id }}</h2>
+  <table>
+    <tr><th>Range</th><th>Days</th><th>Why</th></tr>
+    {% for span in period.unknown_ranges %}
+    <tr><td>{{ span.start }} → {{ span.end }}</td><td>{{ span.days }}</td><td>{{ span.reason }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}{% endfor %}
+</div>
+
+<div class="card">
+  <h2>What this view does not do</h2>
+  <p class="help">This page reads only stored records: checkpoints, accepted reviews, their saved lineage and saved source identities. The original statement files and imports are <strong>not re-read, re-opened or re-hashed</strong> by this view — saved source row identity is checked, but file availability and bytes are not reverified here. Period review status and full-book coverage are separate facts: this page reports coverage only over the dates you asked about, and a late opening anchor never establishes reviewed coverage of earlier history.</p>
+</div>
+{% endif %}
+{% endblock %}

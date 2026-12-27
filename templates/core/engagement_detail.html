@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Engagement: {{ engagement.description }} {% if not engagement.is_active %}<span class="badge off">inactive</span>{% endif %}</h1>
+<p class="muted">Client: <a href="{% url 'client_detail' engagement.client_id %}">{{ engagement.client.name }}</a></p>
+
+<div class="card">
+  <h2>Details</h2>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+      <label for="id_{{ field.html_name }}">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+      {{ field.errors }}
+    {% endfor %}
+    <div class="row">
+      <button class="btn" type="submit">Save engagement</button>
+      <a class="btn secondary" href="{% url 'engagement_list' %}">Back</a>
+    </div>
+  </form>
+  <p class="help">Saving details never changes existing rates.</p>
+</div>
+
+<div class="card">
+  <h2>Effective hourly rates</h2>
+  {% if rates %}
+  <table>
+    <tr><th>Effective from</th><th>Hourly rate</th></tr>
+    {% for r in rates %}
+    <tr class="{% if not r.is_current %}inactive{% endif %}">
+      <td>{{ r.effective_from }}</td>
+      <td>{{ r }} {% if not r.is_current %}<span class="badge off">superseded</span>{% endif %}</td>
+      <td>
+        {% if r.is_current %}<a href="{% url 'rate_correct' r.pk %}">Correct rate</a>{% endif %}
+        {% if r.supersedes %}<div class="help">Corrects {{ r.supersedes }}</div>{% endif %}
+        {% if not r.is_current %}<div class="help">Replaced by {{ r.replacement }}<br>Reason: {{ r.replacement.correction_reason }}</div>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No rates yet.</p>{% endif %}
+
+  <h2>Add a rate</h2>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="add_rate" value="1">
+    {{ rate_form.non_field_errors }}
+    <div style="display:flex;gap:12px;flex-wrap:wrap">
+      <div>
+        <label for="id_effective_from">Effective from</label>
+        {{ rate_form.effective_from }}
+        {{ rate_form.effective_from.errors }}
+      </div>
+      <div>
+        <label for="id_hourly_rate">Hourly rate (USD)</label>
+        {{ rate_form.hourly_rate }}
+        {{ rate_form.hourly_rate.errors }}
+      </div>
+      <div>
+        {{ rate_form.weekend_rate.label_tag }}
+        {{ rate_form.weekend_rate }}
+        {{ rate_form.weekend_rate.errors }}
+        <p class="help">{{ rate_form.weekend_rate.help_text }}</p>
+      </div>
+    </div>
+    <div class="row"><button class="btn" type="submit">Add rate</button></div>
+  </form>
+  <p class="help">A correction keeps the earlier entry and reason in history. Future billing uses the current rate; issued invoices keep their own rate snapshot.</p>
+</div>
+
+<div class="card">
+  <h2>Status</h2>
+  <form method="post" action="{% url 'engagement_toggle' engagement.pk %}">
+    {% csrf_token %}
+    <input type="hidden" name="toggle" value="1">
+    {% if engagement.is_active %}
+    <button class="btn danger" type="submit">Deactivate engagement</button>
+    {% else %}
+    <button class="btn" type="submit">Reactivate engagement</button>
+    {% endif %}
+  </form>
+  <p class="help">Deactivating preserves the engagement and all its rates.</p>
+</div>
+{% endblock %}

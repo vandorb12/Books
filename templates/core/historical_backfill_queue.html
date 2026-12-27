@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Historical backfill queue{% endblock %}
+{% block content %}
+<h1>Historical backfill — accounts with pre-anchor receipts</h1>
+
+<p class="muted">These are confirmed receipts that landed in an account <strong>before</strong> that
+account's verified opening checkpoint. They are not in the journal yet, and the ordinary receipt
+review refuses them on purpose: pre-anchor history is posted through a reviewed backfill batch, so
+the opening balance stays truthful. Opening this page records nothing.</p>
+
+{% if not rows %}
+<div class="card">
+  <p style="margin:0;">Nothing is awaiting a backfill batch. Every confirmed receipt either stands
+  posted, already carries an accepted review, or falls inside a verified checkpoint's covered
+  window.</p>
+</div>
+{% else %}
+<div class="card">
+  <table>
+    <thead>
+      <tr>
+        <th>Account</th>
+        <th>Verified anchor</th>
+        <th>Awaiting a batch</th>
+        <th>Needs your split</th>
+        <th>Already posted or reviewed</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>
+          <strong>{{ row.account.name }}</strong>
+          <div class="muted">{{ row.account.get_account_type_display }} · {{ row.account.get_ownership_display }} · {{ row.account.currency }}</div>
+        </td>
+        <td>
+          {% if row.checkpoint %}
+            {{ row.checkpoint.closing_date|date:"Y-m-d" }} · ${{ row.checkpoint.closing_balance_cents|cents }}
+            <div class="muted">revision {{ row.checkpoint.revision }}</div>
+          {% else %}
+            <span class="badge off">no verified checkpoint</span>
+          {% endif %}
+        </td>
+        <td>{{ row.selectable }}</td>
+        <td>{{ row.counts.needs_review|default:0 }}</td>
+        <td>{{ row.already }}</td>
+        <td><a class="btn secondary" href="{% url 'historical_backfill' row.account.pk %}">Open</a>
+          <a href="{% url 'historical_backfill_history' row.account.pk %}">Confirmed history</a></td>
+      </tr>
+      {% if row.awaiting_rows or row.already_rows or row.blocked %}
+      <tr>
+        <td colspan="6">
+          {% for fact in row.blocked %}
+            <div class="muted">{{ fact.plain }}</div>
+          {% endfor %}
+          {% for src in row.awaiting_rows %}
+          <div>{{ src.client_name }} · {{ src.received_on|date:"Y-m-d" }} ·
+            ${{ src.amount_cents|cents }} {{ src.currency }} · {{ src.label }}</div>
+          {% endfor %}
+          {% for src in row.already_rows %}
+          <div class="muted">{{ src.client_name }} · {{ src.received_on|date:"Y-m-d" }} ·
+            ${{ src.amount_cents|cents }} {{ src.currency }} · {{ src.label }}</div>
+          {% endfor %}
+        </td>
+      </tr>
+      {% endif %}
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">{{ awaiting }} receipt(s) awaiting a reviewed backfill batch. A batch is previewed
+  before it is confirmed, and confirming posts each source once at its original date with a linked
+  balance-only opening bridge.</p>
+</div>
+{% endif %}
+
+<p><a class="btn secondary" href="{% url 'journal' %}">Read the journal</a>
+   <a class="btn secondary" href="{% url 'opening_checkpoint' %}">Opening checkpoints</a></p>
+{% endblock %}

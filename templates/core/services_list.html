@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Service menu</h1>
+<p class="help">Reuse a service when setting up an engagement. Each engagement keeps its own client-facing description.</p>
+<div class="card">
+  <p><a class="btn" href="{% url 'service_create' %}">+ Add service</a></p>
+  {% if services %}
+  <table>
+    <tr><th>Service</th><th>Engagements</th><th>Status</th><th>Actions</th></tr>
+    {% for service in services %}
+    <tr class="{% if not service.is_active %}inactive{% endif %}">
+      <td>{{ service.name }}</td>
+      <td>{{ service.engagements.count }}</td>
+      <td>{% if service.is_active %}Active{% else %}Inactive{% endif %}</td>
+      <td><a href="{% url 'service_update' service.pk %}">Edit</a>
+        <form method="post" action="{% url 'service_toggle' service.pk %}" style="display:inline">
+          {% csrf_token %}<button class="btn secondary" type="submit">{% if service.is_active %}Deactivate{% else %}Reactivate{% endif %}</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p>No services yet. Add one here or while creating an engagement.</p>{% endif %}
+</div>
+{% endblock %}

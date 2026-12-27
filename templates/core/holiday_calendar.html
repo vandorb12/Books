@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Holiday Calendar{% endblock %}
+{% block content %}
+<h1>Holiday Calendar (US Federal)</h1>
+<p class="meta">Advisory only — never automatically deducts hours. Source: OPM schedule.</p>
+
+<!-- W8a: first-launch opt-in -->
+{% if not onboarding_done %}
+<div class="alert alert-info">
+  <h3>Holidays from the U.S. Office of Personnel Management (OPM)</h3>
+  <p>This app can fetch the official OPM federal-holiday calendar so coverage stays current for new years.</p>
+  <strong>Do you want to fetch holidays from OPM?</strong><br>
+  <small>No request is made until you choose. If you decline, the bundled offline calendar (advisory only) is used.</small>
+  <form method="post" class="row">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="opm-accept-onboarding">
+    <button type="submit" class="btn">Yes, let me refresh from OPM</button>
+  </form>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="decline-onboarding">
+    <button type="submit" class="btn secondary">No, use the bundled offline calendar</button>
+  </form>
+</div>
+{% else %}
+
+<h3>Coverage</h3>
+<p><strong>Covered years:</strong> {% for y in covered_years %}{{ y }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+{% if accepted_calendar %}
+  <p class="meta">
+    Accepted source:
+    {% if accepted_calendar.source == "opm" %}Fetched from OPM
+    {% else %}Bundled offline calendar{% endif %}
+    · last successful refresh: {{ last_refresh|default:"—" }}
+  </p>
+{% endif %}
+{% if missing_years %}
+<div class="alert alert-warning">
+  <strong>Missing years (no holiday data):</strong>
+  {% for y in missing_years %}{{ y }}{% if not forloop.last %}, {% endif %}{% endfor %}<br>
+  <small>Refresh from OPM below to pick up a new year's observed dates.</small>
+</div>
+{% else %}
+<p class="alert alert-success">All expected years are covered.</p>
+{% endif %}
+
+<h3>{{ current_year }} Holidays</h3>
+{% if current_holidays %}
+<table class="table">
+  <thead><tr><th>Date</th><th>Holiday</th></tr></thead>
+  <tbody>
+    {% for date, name in current_holidays %}
+    <tr><td>{{ date }}</td><td>{{ name }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p><em>No holiday data for {{ current_year }}.</em></p>
+{% endif %}
+
+<!-- W8a: manual refresh / preview / accept / reject -->
+<div class="alert alert-info">
+  <h3>Refresh from OPM</h3>
+  {% if opm_choice == 'accepted' %}
+  <form method="post" onsubmit="return true;">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="fetch">
+    <button type="submit" class="btn">Refresh from OPM now</button>
+  </form>
+
+  {% if preview_entries %}
+  <h4>Changes to the active calendar</h4>
+  <p>Changed dates or names appear as a removal and an addition.</p>
+  <ul>{% for date, name in calendar_diff.added %}<li>Added: {{ date }} - {{ name }}</li>{% endfor %}
+  {% for date, name in calendar_diff.removed %}<li>Removed: {{ date }} - {{ name }}</li>{% endfor %}</ul>
+  {% if not calendar_diff.added and not calendar_diff.removed %}<p>No date or name changes.</p>{% endif %}
+  <h4 style="margin-top:1em;">Preview — not yet saved</h4>
+  <p><small>{{ preview_entries|length }} entries fetched. Accept to save (persists across restarts) or reject to keep the previous calendar.</small></p>
+  <table class="table">
+    <thead><tr><th>Date</th><th>Holiday</th></tr></thead>
+    <tbody>
+      {% for year, date, name in preview_entries %}
+      <tr><td>{{ date }}</td><td>{{ name }}{% if year != current_year %}<span class="meta"> ({{ year }})</span>{% endif %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="row">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="accept"><button type="submit" class="btn">Accept &amp; save</button></form>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="reject"><button type="submit" class="btn secondary">Reject, keep previous</button></form>
+  </div>
+  {% else %}
+  <p class="meta"><small>Click "Refresh from OPM now" to fetch and preview the latest schedule. Nothing is saved until you accept.</small></p>
+  {% endif %}
+
+  {% else %}
+  <form method="post">{% csrf_token %}<button class="btn" name="action" value="opm-accept-onboarding">Enable manual OPM refresh</button></form>
+  <p><small>You declined OPM fetching (or it isn't enabled). The bundled offline calendar is used; this data never auto-deducts hours.</small></p>
+  {% endif %}
+</div>
+
+{% endif %}{# not onboarding_done #}
+
+<p><a href="{% url 'home' %}">← Home</a></p>
+{% endblock %}

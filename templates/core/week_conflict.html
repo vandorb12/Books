@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Review changed hours · Books{% endblock %}
+{% block content %}
+<h1>This week changed before your submission was saved</h1>
+<p><strong>{{ ww.engagement.client.name }}</strong> · {{ ww.service_start_date }} – {{ ww.service_end_date }}</p>
+<p>Books did not {{ action_label }}. Check the saved hours before trying again.</p>
+
+<section class="card">
+  <h2>Saved now</h2>
+  <p><strong>{{ ww.effective_hours|floatformat:2 }} hours</strong> · {{ ww.get_status_display }}</p>
+  {% if saved_hours_seen %}<p>When you opened this week, it showed {{ saved_hours_seen }} hours.</p>{% endif %}
+  <details open>
+    <summary>Saved adjustments</summary>
+    {% for entry in adjustments %}
+      <p style="overflow-wrap:anywhere">{{ entry.activity_day|default_if_none:"Day unknown" }} · {{ entry.category }} ·
+        <strong>{{ entry.hours|floatformat:2 }} h</strong>{% if entry.note %} · {{ entry.note }}{% endif %}
+        · saved from {{ entry.attribution }}</p>
+    {% empty %}<p>No adjustments recorded.</p>{% endfor %}
+    <p class="help">"Saved from" names the sign-in that recorded each saved row, so a change made in another tab or browser is recognizable. It is context only.</p>
+  </details>
+</section>
+
+<section class="card">
+  <h2>Your unsaved entry</h2>
+  {% for label, value in rows %}
+    <p style="overflow-wrap:anywhere"><strong>{{ label }}</strong> · {{ value }}</p>
+  {% empty %}<p>No additional details entered.</p>{% endfor %}
+  <p class="help">If your change already appears above, leave it out when you review the week.</p>
+</section>
+<div class="row">
+  <a class="btn" target="_blank" rel="noopener" href="{% url 'workweek_detail' ww.pk %}">Review the saved week and edit again (new tab)</a>
+  <a class="btn secondary" href="{% url 'workweek_detail' ww.pk %}">Discard this proposal</a>
+</div>
+<p class="help">Opening a new tab keeps this comparison available. Discarding returns to the saved week.</p>
+{% endblock %}

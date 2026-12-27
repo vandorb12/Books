@@ -1,0 +1,177 @@
+{% load report_dates %}
+{% comment %}
+M11-003 (M11_TICKETS 003): compact coverage notices built from the coverage
+reads the view already made — concise impact, affected accounts, a specific
+next step, and the accepted reader's full detail and record evidence inside a
+disclosure. Read-only restatement: it never re-judges coverage, never renames
+a reason code, never resolves anything, and never touches an amount. Each
+notice keeps the reader's kind and record identities (data-notice-kind and
+core.report_notices' identity dict) for the M11-004 resolution links.
+
+The opening-history statement deliberately sits outside every <details>:
+missing opening history stays visible even when the evidence is collapsed,
+and a Complete label here is stated as a judgment about the named span only —
+dates outside it are never shown as resolved.
+{% endcomment %}
+
+<section id="coverage-notices" aria-label="Coverage notices">
+  {% span_label report.coverage_scopes.window as coverage_span %}
+  <p style="margin-top:0;">
+    <strong>History and reconciliation coverage — this window:</strong>
+    <span class="badge">{{ coverage_notices.status_label }}</span>
+    {% if coverage_span %}
+      <span class="muted">(judges {{ coverage_span.readable }}: {{ coverage_span.iso }})</span>
+    {% endif %}
+  </p>
+  {% if coverage_notices.notices %}
+  <p class="muted" style="margin-bottom:4px;">
+    Each notice names what is open, the account it touches and the next step.
+    Notices cover only the dates in the window named above. A wider date range can show more issues —
+    that is why a wider window can show a notice a narrower one did not — but changing dates fixes nothing.
+    Opening a review link reads only. Nothing is posted, reconciled, applied or cleared.
+  </p>
+  {% else %}
+  <p class="muted" style="margin-bottom:4px;">No coverage gaps found for these dates. Every account this report must cover has reviewed dates here.</p>
+  <p class="muted" style="margin-bottom:4px;">This is a judgment about the dates named above only: dates outside this window are not judged here and are never shown as resolved, and it says nothing about the history before this window.</p>
+  <details>
+    <summary>Details — what this statement covers</summary>
+    <p class="muted" style="margin-bottom:0;">"Every account this report must cover" means a business account, or a personal account the books show carrying business activity. A personal account with no recorded business activity is listed for transparency and is never required to hold a checkpoint or reviewed dates here. A Complete label is a coverage statement about this window, not an accounting fact.</p>
+  </details>
+  {% endif %}
+  {% for notice in coverage_notices.notices %}
+  <div class="caution" data-notice-kind="{{ notice.kind }}" data-notice-scope="{{ notice.scope }}">
+    <p style="margin-top:0;">
+      <strong>{% if notice.account_name %}{{ notice.account_name }}{% else %}Legacy invoices{% endif %}</strong>
+      — {{ notice.dates_readable }}
+      <span class="muted">({{ notice.start }}{% if notice.start != notice.end %} – {{ notice.end }}{% endif %})</span>
+    </p>
+    <p style="margin:4px 0;"><strong>What it means:</strong> {{ notice.impact }}</p>
+    <p style="margin:4px 0;"><strong>Next step:</strong> {{ notice.next_step }}</p>
+    {% if notice.resolution.url %}
+    <p style="margin:4px 0;">
+      <a class="btn secondary" href="{{ notice.resolution.url }}">{{ notice.resolution.label }}</a>
+      {% for link in notice.resolution.secondary %}
+      <a href="{{ link.url }}">{{ link.label }}</a>
+      {% endfor %}
+    </p>
+    {% endif %}
+    {% if notice.resolution.note %}
+    <p class="muted" data-resolution-mode="{{ notice.resolution.mode }}" style="margin:4px 0;">{% if notice.resolution.mode == "stale" %}<strong>Stale target:</strong> {% elif notice.resolution.mode == "evidence_only" %}<strong>Evidence only:</strong> {% endif %}{{ notice.resolution.note }}</p>
+    {% endif %}
+    <details>
+      <summary>Details — what the check found ({{ notice.days }} day{{ notice.days|pluralize }})</summary>
+      <p style="margin-bottom:6px;">{{ notice.detail }}</p>
+      {% if notice.evidence.business_activity_kinds %}
+      <p class="muted" style="margin-bottom:6px;">Business activity recorded on this account: {{ notice.evidence.business_activity_kinds|join:", " }}.</p>
+      {% endif %}
+      {% if notice.evidence.activity_on_uncovered_dates %}
+      <p class="muted" style="margin:2px 0;">These records are evidence only: opening a journal link shows the posted entry and does not reconcile, post, apply or clear this warning.</p>
+      <ul style="margin:2px 0 6px;padding-left:18px;">
+        {% for item in notice.evidence.activity_on_uncovered_dates %}
+        <li>{{ item.date }} — {{ item.kind }}{% if item.entry_id %} (<a href="{% url 'journal_entry' item.entry_id %}">journal #{{ item.entry_id }}</a>){% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if notice.evidence.movement_ids %}
+      <p class="muted" style="margin-bottom:6px;">Register rows awaiting a decision: {{ notice.evidence.movement_ids|join:", " }}.</p>
+      {% endif %}
+      {% if notice.evidence.capture_ids %}
+      <p class="muted" style="margin-bottom:6px;">Expense captures awaiting review: {{ notice.evidence.capture_ids|join:", " }}.</p>
+      {% endif %}
+      {% if notice.evidence.legacy_invoice_ids %}
+      <p class="muted" style="margin-bottom:6px;">Legacy invoices: {{ notice.evidence.legacy_invoice_ids|join:", " }}. Their receipt dates are unknown, so the missing history may sit inside or outside this window.</p>
+      {% endif %}
+    </details>
+  </div>
+  {% endfor %}
+  {% if coverage_notices.notices %}
+  <p class="muted" style="margin-bottom:0;">A Partial label explains what is not yet proven covered. It never changes an amount on this report, and no report here closes a coverage gap.</p>
+  {% endif %}
+</section>
+
+{% if coverage_notices.opening %}
+{% with opening=coverage_notices.opening %}
+<section id="opening-history" aria-label="Opening and carried-in history"
+         class="{% if opening.applies and opening.status_label == "Complete" %}card{% else %}caution{% endif %}">
+  {% span_label opening.span as opening_span %}
+  <p style="margin-top:0;">
+    <strong>Cumulative coverage — the history the carried-in balances are built from:</strong>
+    <span class="badge">{{ opening.status_label }}</span>
+    {% if opening.applies and opening_span %}
+    <span class="muted">({{ opening_span.readable }}: {{ opening_span.iso }} — from the earliest posted business event to the as-of date, {{ opening.span.days }} day{{ opening.span.days|pluralize }})</span>
+    {% endif %}
+  </p>
+  {% if opening.applies %}
+  <p style="margin-bottom:4px;">The opening balances, ending balances and as-of positions on this page read back through these dates. A verified opening checkpoint is still only a balance anchor on its own closing date: this label says nothing about dates earlier than {{ opening.span.start }}.</p>
+  {% if opening.span_relation.starts_before_window %}
+  <p style="margin-bottom:4px;">These dates begin before the selected window. They appear here because the carried-in figures are built from them. They are never shown as resolved.</p>
+  {% elif opening.span_relation.starts_inside_window %}
+  <p style="margin-bottom:4px;">The earliest posted business event on or before the as-of date is {{ opening.span_relation.earliest }} — on or after this window's first date, so no posted history reaches earlier than the selected window. Opening balances may still carry balances whose earlier history this check has not established.</p>
+  {% endif %}
+  {% endif %}
+  {% if opening.note %}
+  <p style="margin-bottom:4px;">{{ opening.note }}</p>
+  {% endif %}
+  {% for notice in opening.notices %}
+  <div class="caution" data-notice-kind="{{ notice.kind }}" data-notice-scope="{{ notice.scope }}">
+    <p style="margin-top:0;">
+      <strong>{% if notice.account_name %}{{ notice.account_name }}{% else %}Legacy invoices{% endif %}</strong>
+      — {{ notice.dates_readable }}
+      <span class="muted">({{ notice.start }}{% if notice.start != notice.end %} – {{ notice.end }}{% endif %})</span>
+      {% if not notice.inside_window %}<span class="muted">(outside the selected window — carried-in history)</span>{% endif %}
+    </p>
+    <p style="margin:4px 0;"><strong>What it means:</strong> {{ notice.impact }}</p>
+    <p style="margin:4px 0;"><strong>Next step:</strong> {{ notice.next_step }}</p>
+    {% if notice.resolution.url %}
+    <p style="margin:4px 0;">
+      <a class="btn secondary" href="{{ notice.resolution.url }}">{{ notice.resolution.label }}</a>
+      {% for link in notice.resolution.secondary %}
+      <a href="{{ link.url }}">{{ link.label }}</a>
+      {% endfor %}
+    </p>
+    {% endif %}
+    {% if notice.resolution.note %}
+    <p class="muted" data-resolution-mode="{{ notice.resolution.mode }}" style="margin:4px 0;">{% if notice.resolution.mode == "stale" %}<strong>Stale target:</strong> {% elif notice.resolution.mode == "evidence_only" %}<strong>Evidence only:</strong> {% endif %}{{ notice.resolution.note }}</p>
+    {% endif %}
+    <details>
+      <summary>Details — what the check found ({{ notice.days }} day{{ notice.days|pluralize }})</summary>
+      <p style="margin-bottom:6px;">{{ notice.detail }}</p>
+      {% if notice.evidence.business_activity_kinds %}
+      <p class="muted" style="margin-bottom:6px;">Business activity recorded on this account: {{ notice.evidence.business_activity_kinds|join:", " }}.</p>
+      {% endif %}
+      {% if notice.evidence.activity_on_uncovered_dates %}
+      <p class="muted" style="margin:2px 0;">These records are evidence only: opening a journal link shows the posted entry and does not reconcile, post, apply or clear this warning.</p>
+      <ul style="margin:2px 0 6px;padding-left:18px;">
+        {% for item in notice.evidence.activity_on_uncovered_dates %}
+        <li>{{ item.date }} — {{ item.kind }}{% if item.entry_id %} (<a href="{% url 'journal_entry' item.entry_id %}">journal #{{ item.entry_id }}</a>){% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if notice.evidence.movement_ids %}
+      <p class="muted" style="margin-bottom:6px;">Register rows awaiting a decision: {{ notice.evidence.movement_ids|join:", " }}.</p>
+      {% endif %}
+      {% if notice.evidence.capture_ids %}
+      <p class="muted" style="margin-bottom:6px;">Expense captures awaiting review: {{ notice.evidence.capture_ids|join:", " }}.</p>
+      {% endif %}
+      {% if notice.evidence.legacy_invoice_ids %}
+      <p class="muted" style="margin-bottom:6px;">Legacy invoices: {{ notice.evidence.legacy_invoice_ids|join:", " }}. Their receipt dates are unknown, so the missing history may sit inside or outside this window.</p>
+      {% endif %}
+    </details>
+  </div>
+  {% endfor %}
+  {% if opening.notices %}
+  <p class="muted" style="margin-bottom:4px;">A Partial label here means part of that carried-in history is not yet reviewed; it never changes a posted amount, and a posted amount never closes a gap.</p>
+  {% elif opening.applies %}
+  <p class="muted" style="margin-bottom:4px;">Every account this report must cover is covered across all of these dates, and nothing on them is waiting on a decision or a review.</p>
+  {% endif %}
+  {% if opening.claim_lines %}
+  <details>
+    <summary>What these labels claim</summary>
+    <ul style="margin:2px 0 0;padding-left:18px;">
+      {% for text in opening.claim_lines %}<li>{{ text }}</li>{% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</section>
+{% endwith %}
+{% endif %}

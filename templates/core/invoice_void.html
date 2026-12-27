@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block content %}<h1>Void invoice {{ invoice.number }}</h1>
+<p>The invoice number, source history and all PDF versions will be retained.</p>
+<form method="post">{% csrf_token %}<label for="reason">Reason</label><textarea id="reason" name="reason" required></textarea><button class="btn danger">Confirm void</button></form>
+<p><a href="{% url 'invoice_detail' invoice.pk %}">Cancel</a></p>{% endblock %}

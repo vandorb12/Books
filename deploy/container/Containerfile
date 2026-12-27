@@ -1,0 +1,64 @@
+# Books container reference (M12-006). Secondary to the native installation
+# (M0_TECHNICAL_PLAN §Stack and deployment, UPGRADE_ROADMAP.md §Persistent
+# installation). Build it offline from a context staged by deploy/container/stage.py:
+#   python deploy/container/stage.py stage --out <new dir> --base <name@sha256:...>
+# See deploy/container/README.md for the tested engines and remaining limits.
+
+# The operator supplies the base. There is deliberately no default: an empty or mutable
+# value stops the build instead of silently following a moving tag (UPGRADE_ROADMAP.md
+# §Owner experience, M0_TECHNICAL_PLAN §Backup, restore, and update gate).
+ARG BOOKS_BASE_IMAGE
+FROM ${BOOKS_BASE_IMAGE}
+
+# The base ARG above is consumed by FROM and is out of scope in the RUN instructions that
+# follow: its value does not survive FROM, so a guard that reads ${BOOKS_BASE_IMAGE} after FROM
+# would see an empty string, not the reference the build was given. Redeclare it here so the
+# guard below can inspect the exact reference. There is still no default value to fall back on.
+ARG BOOKS_BASE_IMAGE
+
+# Refuse anything that is not a digest-pinned reference or an immutable image ID, and refuse
+# a base that does not provide the same pinned interpreter the native installation runs.
+RUN set -eu; \
+    case "${BOOKS_BASE_IMAGE}" in \
+      *@sha256:???????????????????????????????????????????????????????????????? ) ;; \
+      sha256:???????????????????????????????????????????????????????????????? ) ;; \
+      *) echo "BOOKS_BASE_IMAGE must be name@sha256:<64 hex> or sha256:<64 hex>" >&2; exit 1 ;; \
+    esac; \
+    test -x /usr/bin/python3.12 || { echo "the pinned base must provide /usr/bin/python3.12" >&2; exit 1; }
+
+# One unprivileged service account, matching the native sysusers entry. No capabilities are
+# requested and no credentials exist in the image: the installation profile and the signing
+# key are mounted or created outside it (PERMISSIONS.md, M0_TECHNICAL_PLAN §Authentication
+# and private data).
+RUN set -eu; \
+    groupadd --system --gid 10001 books; \
+    useradd --system --uid 10001 --gid 10001 --no-create-home \
+      --shell /usr/sbin/nologin books; \
+    mkdir -p /opt/books /var/lib/books /var/lib/books-init; \
+    chown books:books /var/lib/books /var/lib/books-init; \
+    chmod 700 /var/lib/books /var/lib/books-init
+
+# The application and the pinned vendor exactly as the native payload installs them. The
+# launcher, its preflight, its writer lock and its maintenance commands are the same code;
+# nothing here reimplements them, and no manage.py ships.
+COPY opt/books/ /opt/books/
+# A private staging umask can create 0600 files and 0700 directories.
+# Normalize only packaged code. Keep the writable state directories private.
+RUN set -eu; chown -R root:root /opt/books; chmod -R a+rX,a-w /opt/books
+
+# Persistent state lives outside the image, on three separate mounts the operator supplies: the
+# book volume, the installation record kept outside book storage, and the operator's profile
+# directory. There is deliberately no VOLUME instruction here. A VOLUME would let the engine
+# silently create an anonymous volume for any mount the operator forgot, and an anonymous
+# books-init volume would replace the consumed installer record with an empty one and re-arm
+# initialization on storage that is destroyed when the container is removed. The private
+# directories created above (0700, owned by the service uid) are what a correctly mounted named
+# volume inherits; a mount the operator forgot is not silently replaced, and the launcher refuses
+# the state it finds before anything is written.
+
+USER 10001:10001
+WORKDIR /opt/books
+ENTRYPOINT ["/usr/bin/python3.12", "-I", "-B", "-S", "/opt/books/server.py"]
+# Startup never creates a book and never migrates: preflight is the default, and
+# initialization and migration are separate explicit operator commands (README.md).
+CMD ["preflight"]

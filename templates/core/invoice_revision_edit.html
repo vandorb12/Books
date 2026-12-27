@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block content %}
+<h1>Correct invoice {{ invoice.number|default:invoice.pk }}</h1>
+<p>The current invoice and PDF stay unchanged until you review and confirm this correction.</p>
+<p>If a version was already sent, <a href="{% url 'invoice_detail' invoice.pk %}">record its submission</a> and use a linked replacement.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button class="btn">Review changes</button>
+<a class="btn secondary" href="{% url 'invoice_detail' invoice.pk %}">Cancel</a></form>
+{% endblock %}

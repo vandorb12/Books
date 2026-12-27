@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% load money tz report_dates %}
+{% block title %}Financial position{% endblock %}
+{% block content %}
+<h1>Financial position — as of {{ as_of_display|default:report.as_of }}</h1>
+<p class="muted">A management view of the business book derived from posted journal lines: business assets,
+business card liabilities, client credits, and owner equity including cumulative current earnings. Full
+personal-account balances are excluded. This is labeled a management view until qualified review settles the
+tax and cash-basis presentation.</p>
+
+{% include "core/_report_shell.html" %}
+
+<div class="card">
+  {% if report.balanced %}
+  <p style="margin-top:0;"><span class="badge">Balanced</span>
+    Assets <strong>${{ report.assets_total_cents|cents }}</strong> =
+    liabilities <strong>${{ report.liabilities_total_cents|cents }}</strong> +
+    equity <strong>${{ report.equity_total_cents|cents }}</strong>.</p>
+  {% else %}
+  <div class="caution" style="margin-top:0;"><strong>Does not balance:</strong>
+    assets ${{ report.assets_total_cents|cents }} vs liabilities ${{ report.liabilities_total_cents|cents }}
+    + equity ${{ report.equity_total_cents|cents }}. Report this before relying on any figure.</div>
+  {% endif %}
+  <p class="muted" style="margin-bottom:0;">Every amount is the cumulative net of posted lines with an
+  economic date on or before {{ report.as_of }}, including the reviewed opening position.</p>
+</div>
+
+<h2>Business assets</h2>
+{% if report.assets %}
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Account</th><th>Debits</th><th>Credits</th><th>Balance</th><th>Entries</th></tr></thead>
+  <tbody>
+    {% for a in report.assets %}
+    <tr>
+      <td><a href="{% url 'report_account_detail' a.code %}?{{ report_query }}">{{ a.code }} {{ a.label }}</a></td>
+      <td>${{ a.debit_cents|cents }}</td>
+      <td>${{ a.credit_cents|cents }}</td>
+      <td>${{ a.balance_cents|cents }}</td>
+      <td>{% for entry_id in a.entry_ids %}<a href="{% url 'journal_entry' entry_id %}">#{{ entry_id }}</a> {% endfor %}</td>
+    </tr>
+    {% endfor %}
+    <tr><td><strong>Total assets</strong></td><td></td><td></td><td><strong>${{ report.assets_total_cents|cents }}</strong></td><td></td></tr>
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">No business asset account carries a cumulative position through this date.</p>
+{% endif %}
+
+<h2>Business liabilities</h2>
+{% if report.liabilities %}
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Account</th><th>Debits</th><th>Credits</th><th>Balance</th><th>Entries</th></tr></thead>
+  <tbody>
+    {% for a in report.liabilities %}
+    <tr>
+      <td><a href="{% url 'report_account_detail' a.code %}?{{ report_query }}">{{ a.code }} {{ a.label }}</a></td>
+      <td>${{ a.debit_cents|cents }}</td>
+      <td>${{ a.credit_cents|cents }}</td>
+      <td>${{ a.balance_cents|cents }}</td>
+      <td>{% for entry_id in a.entry_ids %}<a href="{% url 'journal_entry' entry_id %}">#{{ entry_id }}</a> {% endfor %}</td>
+    </tr>
+    {% endfor %}
+    <tr><td><strong>Total liabilities</strong></td><td></td><td></td><td><strong>${{ report.liabilities_total_cents|cents }}</strong></td><td></td></tr>
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">No business liability account carries a cumulative position through this date.</p>
+{% endif %}
+
+<h2>Owner equity</h2>
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Account</th><th>Debits</th><th>Credits</th><th>Balance</th><th>Entries</th></tr></thead>
+  <tbody>
+    {% for a in report.equity_accounts %}
+    <tr>
+      <td><a href="{% url 'report_account_detail' a.code %}?{{ report_query }}">{{ a.code }} {{ a.label }}</a></td>
+      <td>${{ a.debit_cents|cents }}</td>
+      <td>${{ a.credit_cents|cents }}</td>
+      <td>${{ a.balance_cents|cents }}</td>
+      <td>{% for entry_id in a.entry_ids %}<a href="{% url 'journal_entry' entry_id %}">#{{ entry_id }}</a> {% endfor %}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="5" class="muted">No opening, contribution or draw position has been posted yet.</td></tr>
+    {% endfor %}
+    <tr><td>Cumulative current earnings (income less expenses through {{ report.as_of }})</td>
+        <td></td><td></td><td>${{ report.current_earnings_cents|cents }}</td><td></td></tr>
+    <tr><td><strong>Total equity</strong></td><td></td><td></td><td><strong>${{ report.equity_total_cents|cents }}</strong></td><td></td></tr>
+    <tr><td><strong>Liabilities + equity</strong></td><td></td><td></td><td><strong>${{ report.liabilities_plus_equity_cents|cents }}</strong></td><td></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>Personal accounts excluded from this statement</h2>
+<p class="muted">A personal checking or card balance is never a business asset or liability. Only the
+journaled business side of a personal-account transaction appears above, under Owner Contribution or Owner
+Draw.</p>
+{% if report.excluded_personal_accounts %}
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Account</th><th>Type</th><th>Scope</th><th>Business activity it carried</th></tr></thead>
+  <tbody>
+    {% for a in report.excluded_personal_accounts %}
+    <tr>
+      <td>{{ a.name }}</td>
+      <td>{{ a.type }}</td>
+      <td>{{ a.scope_group }}</td>
+      <td>{% for kind in a.business_activity_kinds %}{{ kind }}{% if not forloop.last %}, {% endif %}{% empty %}none recorded{% endfor %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">No personal account is inside this scope.</p>
+{% endif %}
+
+<h2>How to read this statement</h2>
+<div class="card">
+  <ul style="margin:0;padding-left:18px;">
+    {% for claim, text in report.claims.items %}
+    <li>{{ text }}</li>
+    {% endfor %}
+  </ul>
+</div>
+
+<p class="muted"><a href="{% url 'reports' %}?{{ report_query }}">Back to Reports</a> &middot;
+<a href="{% url 'report_trial_balance' %}?{{ report_query }}">Trial balance</a> &middot;
+<a href="{% url 'report_profit_and_loss' %}?{{ report_query }}">Profit and loss</a></p>
+{% endblock %}

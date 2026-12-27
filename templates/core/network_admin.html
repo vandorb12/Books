@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h1>Network administration</h1>
+  <p class="muted">Approve a network only if you recognize the interface and address range. Ask the server operator if you are unsure.</p>
+  {% if guidance %}
+  <p class="guidance" role="alert">{{ guidance }}</p>
+  {% endif %}
+  {% if revision %}
+  <p class="muted">This installation uses the {{ policy }} policy. Enter your password again for each decision. Books records your choice and checks for network changes about once a minute.</p>
+  <h2>Pending networks</h2>
+  {% if pending %}
+  {% for pair in pending %}
+  <fieldset>
+    <legend>{{ pair.interface }} · {{ pair.subnet }}</legend>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="approve">
+      <input type="hidden" name="interface" value="{{ pair.interface }}">
+      <input type="hidden" name="subnet" value="{{ pair.subnet }}">
+      <input type="hidden" name="revision" value="{{ revision }}">
+      <label for="approve-password-{{ forloop.counter0 }}">Confirm your password to approve</label>
+      <input id="approve-password-{{ forloop.counter0 }}" type="password" name="password" autocomplete="current-password" required>
+      <button type="submit">Approve</button>
+    </form>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="deny">
+      <input type="hidden" name="interface" value="{{ pair.interface }}">
+      <input type="hidden" name="subnet" value="{{ pair.subnet }}">
+      <input type="hidden" name="revision" value="{{ revision }}">
+      <label for="deny-password-{{ forloop.counter0 }}">Confirm your password to deny</label>
+      <input id="deny-password-{{ forloop.counter0 }}" type="password" name="password" autocomplete="current-password" required>
+      <button type="submit">Deny</button>
+    </form>
+  </fieldset>
+  {% endfor %}
+  {% else %}
+  <p>Nothing is waiting for a decision right now.</p>
+  {% endif %}
+  {% if approved %}
+  <h2>Approved</h2>
+  <ul>
+    {% for pair in approved %}
+    <li>{{ pair.interface }} · {{ pair.subnet }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if denied %}
+  <h2>Denied</h2>
+  <ul>
+    {% for pair in denied %}
+    <li>{{ pair.interface }} · {{ pair.subnet }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

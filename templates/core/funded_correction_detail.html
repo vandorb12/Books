@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Funded correction review{% endblock %}
+{% block content %}
+<h1>Funded correction of invoice {{ proposal.original.number|default:proposal.original.pk }}</h1>
+<p><span class="badge">{{ proposal.get_status_display }}</span> · {{ proposal.get_mode_display }}</p>
+<p class="muted">{{ proposal.reason }}</p>
+
+{% if preview %}
+<h2>Current funding sources</h2>
+<table>
+  <thead><tr><th>Receipt</th><th>Amount applied</th><th>Funding kind</th></tr></thead>
+  <tbody>
+    {% for s in preview.sources %}
+    <tr>
+      <td><a href="{% url 'payment_detail' s.payment.pk %}">#{{ s.payment.pk }}</a></td>
+      <td>${{ s.amount_cents|cents }}</td>
+      <td>{{ s.funding_kind }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<h2>Target invoice</h2>
+{% if target %}
+<p>
+  <a href="{% url 'invoice_detail' target.pk %}">{{ target.number|default:target.pk }}</a>
+  · total ${{ target.frozen_total_cents|default:target.total_cents|cents }} · status {{ target.status }}
+</p>
+{% endif %}
+
+{% if plan and plan.proposed_total_cents is not None %}
+<h2>Correction plan (original vs proposed)</h2>
+<table>
+  <tbody>
+    <tr><th>Original total</th><td>${{ plan.original_total_cents|cents }}</td></tr>
+    <tr><th>Proposed total</th><td>${{ plan.proposed_total_cents|cents }}</td></tr>
+    <tr><th>Applied funds retained</th><td>${{ plan.retained_cents|cents }}</td></tr>
+    <tr><th>Remaining balance to bill</th><td>${{ plan.remaining_balance_cents|cents }}</td></tr>
+    <tr><th>Excess becoming client credit</th><td>${{ plan.excess_cents|cents }}</td></tr>
+  </tbody>
+</table>
+<h3>Planned applications</h3>
+<table>
+  <thead><tr><th>Receipt</th><th>Applied</th><th>Excess credit</th><th>Funding kind</th></tr></thead>
+  <tbody>
+    {% for p in plan.planned_applications %}
+    <tr>
+      <td><a href="{% url 'payment_detail' p.payment.pk %}">#{{ p.payment.pk }}</a></td>
+      <td>${{ p.amount_cents|cents }}</td>
+      <td>${{ p.excess_cents|cents }}</td>
+      <td>{{ p.funding_kind }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if credit_rows %}
+<h2>{% if proposal.status == "open" %}Review the funds this correction frees{% else %}Freed credits and their ledger counterpart{% endif %}</h2>
+<p class="muted">The ledger only records what you state here. Nothing is posted from an unstated or mismatched split, and the money you really received is never reversed or re-posted.</p>
+<table>
+  <thead><tr><th>Receipt</th><th>Freed</th><th>Reviewed split</th><th>Ledger</th></tr></thead>
+  <tbody>
+    {% for row in credit_rows %}
+    <tr>
+      <td><a href="{% url 'payment_detail' row.payment.pk %}">#{{ row.payment.pk }}</a></td>
+      <td>${{ row.freed_cents|cents }}</td>
+      <td>
+        {% if row.review %}
+          service ${{ row.review.service_cents|cents }} · reimbursement ${{ row.review.reimbursement_cents|cents }}
+          <span class="muted">({{ row.review.actor }}: {{ row.review.reason }})</span>
+          {% if not row.matches %}
+          <div class="caution">These amounts total ${{ row.review.service_cents|add:row.review.reimbursement_cents|cents }} and do not match the ${{ row.freed_cents|cents }} freed, so confirming posts nothing for this credit.</div>
+          {% endif %}
+        {% else %}
+          <span class="caution">Not reviewed yet</span>
+        {% endif %}
+      </td>
+      <td>
+        {% if row.credit %}
+          {% if row.credit.ledger_entry_id %}
+            posted · <a href="{% url 'journal_entry' row.credit.ledger_entry_id %}">journal entry #{{ row.credit.ledger_entry_id }}</a>
+          {% else %}
+            <span class="caution">Needs Review — no ledger counterpart</span>
+          {% endif %}
+        {% else %}
+          <span class="muted">not confirmed yet</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% if proposal.status == "open" %}
+  {% for row in credit_rows %}
+  <form method="post" action="{% url 'funded_correction_review_credit' proposal.pk %}">
+    {% csrf_token %}
+    <fieldset>
+      <legend>Receipt #{{ row.payment.pk }} frees ${{ row.freed_cents|cents }}</legend>
+      {{ row.form.as_p }}
+      <input type="hidden" name="payment_id" value="{{ row.payment.pk }}">
+      <div class="row"><button type="submit" class="btn secondary">Record reviewed split</button></div>
+    </fieldset>
+  </form>
+  {% endfor %}
+{% endif %}
+{% endif %}
+
+{% if proposal.status == "open" %}
+  {% if proposal.mode == "replacement" and not target_ready %}
+    <div class="caution">Finalize the linked <a href="{% url 'invoice_draft_detail' target.pk %}">replacement draft</a> before confirming this correction.</div>
+  {% else %}
+    <form method="post" action="{% url 'funded_correction_confirm' proposal.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="preview_signature" value="{{ preview_signature }}">
+      <div class="row">
+        <button type="submit" class="btn caution-action">Confirm funded correction</button>
+      </div>
+    </form>
+  {% endif %}
+  <form method="post" action="{% url 'funded_correction_cancel' proposal.pk %}">
+    {% csrf_token %}
+    <label>Cancel reason<input type="text" name="reason" required></label>
+    <div class="row"><button type="submit" class="btn secondary">Cancel proposal</button></div>
+  </form>
+{% endif %}
+
+{% if proposal.status == "confirmed" %}
+<p class="muted">Confirmed. Applications were moved atomically; excess ${{ proposal.excess_cents|cents }} became an explicit client credit.
+{% if proposal.mode == "replacement" %}
+The original invoice is now historical and the linked replacement carries the corrected content.
+{% else %}
+The same invoice number now shows the corrected content (it was never sent, so it is not historical).
+{% endif %}
+</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Create Replacement Invoice{% endblock %}
+{% block content %}
+<h1>Create a Linked Replacement Invoice</h1>
+<p><a href="{% url 'invoice_detail' invoice.pk %}">← Back to invoice {{ original_number }}</a></p>
+
+<div class="alert alert-info">
+  <strong>{{ original_number }}</strong> was submitted and you are creating its replacement.
+  Enter the date/time and reference of the external Bill.com retraction. The app records this
+  evidence, then moves the source work-week / purchase / trip lines onto a prefilled DRAFT so
+  you can review them before finalizing.
+</div>
+
+<div class="alert alert-warning">
+  <small>The original invoice stays SUBMITTED (its number and PDF are preserved) but becomes
+  historical/inactive for active operational receivables once the replacement exists. The source
+  weeks/purchases/trips stay reserved against this correction chain — they do NOT reappear in the
+  unbilled pool. The replacement receives the next available YYYY-NNN number only when you finalize it.</small>
+</div>
+
+<form method="post">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <label for="{{ form.retraction_date.id_for_label }}">{{ form.retraction_date.label }}</label>
+  {{ form.retraction_date }}{{ form.retraction_date.errors }}
+  <p class="help">{{ form.retraction_date.help_text }}</p>
+
+  <label for="{{ form.reference.id_for_label }}">{{ form.reference.label }}</label>
+  {{ form.reference }}{{ form.reference.errors }}
+
+  <div class="row">
+    <button type="submit" class="btn">Record retraction &amp; create prefilled replacement draft</button>
+    <a class="btn secondary" href="{% url 'invoice_detail' invoice.pk %}">Cancel</a>
+  </div>
+</form>
+
+<p><small>No automatic Bill.com call is made. The app only stores the evidence you record here.</small></p>
+{% endblock %}

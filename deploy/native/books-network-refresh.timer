@@ -1,0 +1,14 @@
+[Unit]
+Description=Books private network refresh schedule
+
+# M12-009 round B (DEC-NET-003, DEC-NET-008): periodic live private address refresh. The refresh
+# unit is a clean no-op until initial setup records its approvals (see its ConditionPathExists),
+# so the schedule never prepares an uninstalled or proxy book. Elapsed calendar time counts
+# absence whether or not the timer ran (DEC-NET-009); the stamps refresh a present network.
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

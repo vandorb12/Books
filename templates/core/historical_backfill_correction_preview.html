@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Preview correction{% endblock %}
+{% block content %}
+<h1>Preview — exactly what confirming this correction would record</h1>
+
+<div class="card">
+  <h2 style="margin-top:0;">The source being corrected</h2>
+  <p><strong>{{ account.name }}</strong> ({{ account.get_account_type_display }},
+     {{ account.get_ownership_display }}, {{ account.currency }}).</p>
+  <p>Original receipt: <strong>${{ item.recorded_amount_cents|cents }} {{ account.currency }}</strong> on
+     {{ item.economic_date|date:"Y-m-d" }}, reviewed in batch <code>{{ item.batch_key }}</code>.
+     The original receipt and its accepted review are <strong>not</strong> rewritten by this correction.</p>
+  <p>Event <code>{{ plan.item.event_key }}</code>: posting revision
+     <strong>{{ plan.item.current_revision }}</strong> (journal entry {{ plan.item.current_entry_id }})
+     currently records <strong>${{ plan.item.current_amount_cents|cents }}</strong>. It is corrected at its
+     original economic date, {{ plan.item.economic_date|date:"Y-m-d" }}.</p>
+  <p>Anchor: statement closing <strong>{{ checkpoint.closing_date|date:"Y-m-d" }}</strong> at
+     <strong>${{ checkpoint.closing_balance_cents|cents }} {{ account.currency }}</strong>,
+     revision {{ checkpoint.revision }}.</p>
+  <p class="muted">The revision being corrected, the journal lines and the bridge are derived by the ledger
+  from the durable batch record and this checkpoint. If the revision, the checkpoint, the source or an
+  accepted review changes before you confirm, the confirmation is refused and nothing is recorded.</p>
+  <p>Correction identity: <code>{{ correction_key }}</code></p>
+  <p>Reason you gave: {{ reason }}</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0;">The corrected source facts you stated</h2>
+  <p>Corrected amount you typed: <strong>{{ typed_amount }}</strong>
+     → ${{ plan.corrected.amount_cents|cents }} {{ account.currency }}</p>
+  <table>
+    <thead><tr><th>Corrected component</th><th>You typed</th><th>Recorded as</th></tr></thead>
+    <tbody>
+      {% for comp in components %}
+      <tr><td>{{ comp.label }}</td><td>{{ comp.typed }}</td><td>${{ comp.cents|cents }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p>Evidence line: <strong>{{ plan.corrected.evidence.reference }}</strong>
+     <span class="muted">{{ plan.corrected.evidence.evidence_note }}</span></p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0;">The corrected journal effect</h2>
+  <p>Revision {{ plan.item.current_revision }} is replaced by a new revision of
+  <code>{{ plan.item.event_key }}</code>, at the receipt's original date:</p>
+  <table>
+    <thead><tr><th>Ledger account</th><th>Direction</th><th>Amount</th></tr></thead>
+    <tbody>
+      {% for line in lines %}
+      <tr><td>{{ line.label }}</td><td>{{ line.direction }}</td><td>${{ line.amount_cents|cents }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if bridge %}
+  <p>Its linked opening bridge is corrected with it, dated at the anchor {{ bridge.economic_date|date:"Y-m-d" }},
+  so the verified {{ account.name }} balance is unchanged by this correction:</p>
+  <table>
+    <thead><tr><th>Ledger account</th><th>Direction</th><th>Amount</th></tr></thead>
+    <tbody>
+      {% for line in bridge.lines %}
+      <tr><td>{{ line.label }}</td><td>{{ line.direction }}</td><td>${{ line.amount_cents|cents }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">The bridge is balance-only: it is not income and not expense.</p>
+  {% else %}
+  <p class="muted">The corrected amount does not move this account's balance at the anchor, so no bridge
+  change is needed.</p>
+  {% endif %}
+  <p class="muted">The earlier revisions stay in the journal as the history of this source: the reviewed
+  ${{ plan.item.current_amount_cents|cents }} remains visible, and the correction is recorded on top of it.</p>
+</div>
+
+<form method="post" action="{% url 'historical_backfill_correction_confirm' account.pk plan.item.payment_id %}">
+  {% csrf_token %}
+  <input type="hidden" name="amount" value="{{ typed_amount }}">
+  {% for comp in components %}
+  <input type="hidden" name="{{ comp.name }}" value="{{ comp.typed }}">
+  {% endfor %}
+  <input type="hidden" name="evidence_reference" value="{{ plan.corrected.evidence.reference }}">
+  <input type="hidden" name="evidence_note" value="{{ plan.corrected.evidence.evidence_note }}">
+  <input type="hidden" name="reason" value="{{ reason }}">
+  <input type="hidden" name="preview_signature" value="{{ preview_signature }}">
+  <div class="row">
+    <button class="btn" type="submit">Confirm and record this correction</button>
+    <a class="btn secondary" href="{% url 'historical_backfill_correction' account.pk plan.item.payment_id %}">Cancel — go back</a>
+  </div>
+</form>
+<p class="muted">Confirming records the corrected event, its corrected bridge and the durable correction
+record together, or none of them. Confirming the same correction again records nothing new.</p>
+{% endblock %}

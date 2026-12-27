@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Receivables{% endblock %}
+{% block content %}
+<h1>Receivables</h1>
+<p class="muted">Balances and payment status are derived from issued invoice
+amounts and confirmed payments. Nothing on this page records a payment or
+changes an invoice. As of <strong>{{ as_of }}</strong>.</p>
+
+<form method="get" action="{% url 'receivables' %}" style="margin-bottom:14px;">
+  <label for="as_of" style="display:inline-block;margin:0 8px 0 0;">Aging as of</label>
+  <input type="date" id="as_of" name="as_of" value="{{ as_of }}" style="width:auto;display:inline-block;">
+  <button type="submit" class="btn secondary" style="padding:6px 12px;">Recalculate aging</button>
+</form>
+
+<div class="grid">
+  <div class="card">
+    <h2 style="margin-top:0;">Awaiting submission</h2>
+    <p><strong>{{ attention.awaiting_count }}</strong> finalized invoice{{ attention.awaiting_count|pluralize }} not yet sent.</p>
+    <a class="more" href="#awaiting">View section</a>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0;">Open submitted</h2>
+    <p><strong>{{ attention.open_count }}</strong> open · <strong>${{ attention.outstanding_cents|cents }}</strong> outstanding ·
+      <strong>{{ attention.overdue_count }}</strong> overdue.</p>
+    <a class="more" href="#open">View section</a>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0;">Unbilled work</h2>
+    <p><strong>{{ attention.unbilled_count }}</strong> confirmed week{{ attention.unbilled_count|pluralize }} not yet on an invoice.</p>
+    <a class="more" href="{% url 'workweek_unbilled_list' %}">Open the unbilled queue</a>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0;">Funded corrections</h2>
+    <p><strong>{{ pending_funded_corrections|length }}</strong> invoice{{ pending_funded_corrections|length|pluralize }} with payments awaiting a reviewed correction.</p>
+    <a class="more" href="{% url 'funded_correction_list' %}">Open funded corrections</a>
+  </div>
+</div>
+
+<h2 id="awaiting">Awaiting submission</h2>
+<p class="muted">Finalized but not yet sent. A past accepted due date is shown as a warning; these are not counted as submitted or overdue.</p>
+{% if awaiting_submission %}
+<table>
+  <thead><tr><th>Number</th><th>Client</th><th>Total</th><th>Due date</th><th>Payment status</th></tr></thead>
+  <tbody>
+    {% for p in awaiting_submission %}
+    <tr>
+      <td><a href="{% url 'invoice_detail' p.invoice.pk %}">{{ p.invoice.number|default:p.invoice.pk }}</a></td>
+      <td>{{ p.invoice.client.name }}</td>
+      <td>${{ p.total_cents|cents }}</td>
+      <td>{% if p.due_date %}{{ p.due_date }}{% if p.due_date_passed %} <span class="badge off">due date passed</span>{% endif %}{% else %}—{% endif %}</td>
+      <td>{{ p.payment_status_label }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">Nothing waiting to be submitted.</p>{% endif %}
+
+<h2 id="open">Open submitted invoices</h2>
+<p class="muted">Sent and not yet fully paid. Aging buckets use the as-of date above.</p>
+{% if open_submitted %}
+  {% for bucket_key, rows in aging_groups.items %}
+    {% if rows %}
+    <h3>{% if bucket_key == 'current' %}Current (not yet due){% elif bucket_key == '1_30' %}1–30 days past due{% elif bucket_key == '31_60' %}31–60 days past due{% elif bucket_key == '61_90' %}61–90 days past due{% else %}91+ days past due{% endif %}</h3>
+    <table>
+      <thead><tr><th>Number</th><th>Client</th><th>PDF</th><th>Total</th><th>Applied</th><th>Remaining</th><th>Due date</th><th>Payment status</th></tr></thead>
+      <tbody>
+        {% for p in rows %}
+        <tr>
+          <td><a href="{% url 'invoice_detail' p.invoice.pk %}">{{ p.invoice.number|default:p.invoice.pk }}</a></td>
+          <td>{{ p.invoice.client.name }}</td>
+          <td>v{{ p.invoice.submitted_pdf_version|default:"—" }}</td>
+          <td>${{ p.total_cents|cents }}</td>
+          <td>${{ p.applied_cents|cents }}</td>
+          <td><strong>${{ p.balance_cents|cents }}</strong></td>
+          <td>{% if p.due_date %}{{ p.due_date }}{% if p.is_overdue %} <span class="badge off">{{ p.days_past_due }} days past due</span>{% endif %}{% else %}—{% endif %}</td>
+          <td>{{ p.payment_status_label }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  {% endfor %}
+{% else %}<p class="muted">No open submitted invoices.</p>{% endif %}
+
+<h2 id="paid">Paid</h2>
+<p class="muted">Derived from applied payments, never a manually flipped flag.</p>
+{% if paid %}
+<table>
+  <thead><tr><th>Number</th><th>Client</th><th>Total</th><th>Applied</th><th>Remaining</th></tr></thead>
+  <tbody>
+    {% for p in paid %}
+    <tr>
+      <td><a href="{% url 'invoice_detail' p.invoice.pk %}">{{ p.invoice.number|default:p.invoice.pk }}</a></td>
+      <td>{{ p.invoice.client.name }}</td>
+      <td>${{ p.total_cents|cents }}</td>
+      <td>${{ p.applied_cents|cents }}</td>
+      <td>${{ p.balance_cents|cents }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">No invoice is fully paid yet. Payment application arrives with M3-002.</p>{% endif %}
+
+<h2 id="historical">Historical and corrected</h2>
+<p class="muted">Voided, retracted, replaced and in-progress replacement records. They stay searchable with their amounts and links but are outside active A/R.</p>
+{% if historical %}
+<table>
+  <thead><tr><th>Number</th><th>Client</th><th>Total</th><th>Record</th><th>Chain</th></tr></thead>
+  <tbody>
+    {% for row in historical %}
+    <tr>
+      <td><a href="{% url 'invoice_detail' row.invoice.pk %}">{{ row.invoice.number|default:row.invoice.pk }}</a></td>
+      <td>{{ row.invoice.client.name }}</td>
+      <td>{% if row.total_cents %}${{ row.total_cents|cents }}{% else %}—{% endif %}</td>
+      <td>{{ row.kind }}</td>
+      <td>
+        {% if row.invoice.superseded_by_id %}<a href="{% url 'invoice_detail' row.invoice.superseded_by_id %}">Open replacement</a>
+        {% elif row.invoice.replacement_for_id %}<a href="{% url 'invoice_detail' row.invoice.replacement_for_id %}">Open original</a>
+        {% else %}—{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">No historical or corrected invoices.</p>{% endif %}
+
+<h2 id="legacy">Legacy archive — reconstruction queue</h2>
+<p class="muted">Archived prior-system invoices. An <em>Externally settled — payment history pending</em> archive is not derived Paid and is not aged with ordinary open invoices.</p>
+{% if legacy %}
+<table>
+  <thead><tr><th>Original</th><th>Client</th><th>Original total</th><th>Known balance</th><th>New applied</th><th>Derived remaining</th><th>Evidence state</th></tr></thead>
+  <tbody>
+    {% for row in legacy %}
+    {% with archive=row.legacy %}
+    <tr>
+      <td><a href="{% url 'legacy_detail' archive.pk %}">{{ archive.number|default:archive.original_id }}</a></td>
+      <td>{{ archive.client.name }}</td>
+      <td>{% if archive.original_total_cents is not None %}${{ archive.original_total_cents|cents }}{% else %}unknown{% endif %}</td>
+      <td>{% if archive.known_balance_cents is not None %}${{ archive.known_balance_cents|cents }}{% else %}unknown{% endif %}</td>
+      <td>{% if row.applied_cents %}${{ row.applied_cents|cents }}{% else %}—{% endif %}</td>
+      <td>{% if row.remaining_cents is not None %}${{ row.remaining_cents|cents }}{% else %}n/a{% endif %}</td>
+      <td>
+        {% if archive.externally_settled and archive.payment_history_unknown %}
+          <span class="badge">Externally settled — payment history pending</span>
+        {% elif row.status == 'unknown_balance' %}
+          <span class="badge off">Unknown balance — needs review</span>
+        {% elif row.status == 'covered' %}
+          <span class="badge">Covered by new evidence</span>
+        {% elif row.status == 'open' %}
+          <span class="badge">Open reviewed balance</span>
+        {% elif archive.reviewed_at %}
+          <span class="badge">Reviewed coverage</span>
+        {% else %}
+          <span class="badge off">Needs review</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endwith %}
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">No legacy archives recorded.</p>{% endif %}
+
+<p style="margin-top:24px;"><a href="{% url 'invoice_draft_list' %}">← All invoices</a></p>
+{% endblock %}

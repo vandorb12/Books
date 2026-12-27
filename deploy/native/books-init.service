@@ -1,0 +1,22 @@
+[Unit]
+Description=Initialize a new Books installation once, from its installer authorization
+After=books-identity.service
+Before=books.service
+ConditionPathExists=/etc/books/installation.json
+
+[Service]
+Type=oneshot
+User=books
+Group=books
+StateDirectory=books books-init
+StateDirectoryMode=0700
+WorkingDirectory=/opt/books
+ExecStart=/usr/bin/python3.12 -I -B -S /opt/books/server.py init
+RemainAfterExit=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

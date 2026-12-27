@@ -1,0 +1,851 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Books manuals</title><main><style>
+  .manuals {color:#1c2430; max-width:900px; margin:auto; font:16px/1.6 system-ui,sans-serif; overflow-wrap:anywhere}
+  .manuals h1 {font-size:28px; margin:0}
+  .manuals h2 {font-size:22px; margin:0 0 14px; line-height:1.35}
+  .manuals a {color:#0f5fa8; text-underline-offset:3px}
+  .manuals article,.manuals aside {background:white; border:1px solid #d8e0ea; border-radius:12px; margin:18px 0; padding:clamp(14px,4vw,32px); scroll-margin-top:16px}
+  .manuals article:target {border-color:#0f5fa8}
+  .manuals p {max-width:75ch}
+  .manuals pre {font:14px/1.5 monospace; background:#edf3f8; padding:14px; white-space:pre-wrap; overflow-wrap:anywhere}
+  .manuals small {color:#455d73; font-weight:600}
+  #find-topic {display:block; width:100%; box-sizing:border-box; border:1px solid #6986a1; border-radius:8px; font:inherit; padding:10px; margin:6px 0}
+  #topics {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr)); gap:8px 20px; padding:0; list-style:none}
+  #topics a {display:block; font-weight:600}
+  #topics li {border-top:1px solid #d8e0ea; padding:8px 0}
+  @media print {#find-controls,#topics,.manuals article>a {display:none} .manuals article {border:none; padding:0}}
+</style>
+<div class="manuals">
+  <aside id="contents" tabindex="-1" aria-label="Manual contents">
+    <h1>Books manuals</h1>
+    <div id="find-controls" hidden>
+      <label for="find-topic">Search both manuals on this device</label>
+      <input id="find-topic" type="search" autocomplete="off" spellcheck="false" maxlength="120"
+             placeholder="Try “paid twice” or “restore backup”">
+      <small id="matches" role="status"></small>
+    </div>
+    <noscript>Choose a topic below or use Find in your browser.</noscript>
+    <ul id="topics">
+
+      <li><small>User manual</small><a href="#overview">Overview · What needs my attention?</a></li>
+
+      <li><small>User manual</small><a href="#setup">Setup · Set up a new book from scratch</a></li>
+
+      <li><small>User manual</small><a href="#start">Start · Set up a client and an hourly rate</a></li>
+
+      <li><small>User manual</small><a href="#cutover">Cutover · Bring earlier work and balances into Books</a></li>
+
+      <li><small>User manual</small><a href="#hours">Hours · Check a work week and fix a mistake</a></li>
+
+      <li><small>User manual</small><a href="#drafts">Drafts · Where did my hours go?</a></li>
+
+      <li><small>User manual</small><a href="#issue">Issue · Create the PDF and record submission</a></li>
+
+      <li><small>User manual</small><a href="#payments">Payments · Record a deposit and apply it</a></li>
+
+      <li><small>User manual</small><a href="#expenses">Expenses · Split a charge or replace a wrong receipt</a></li>
+
+      <li><small>User manual</small><a href="#statements">Statements · Match a deposit and reconcile</a></li>
+
+      <li><small>User manual</small><a href="#reports">Reports · Ask a money question</a></li>
+
+      <li><small>User manual</small><a href="#glossary">Glossary · Look up a bookkeeping term</a></li>
+
+      <li><small>Administrator manual</small><a href="#install">Install · Start a clean practice book</a></li>
+
+      <li><small>Administrator manual</small><a href="#owner">Owner · Create a login or reset a forgotten password</a></li>
+
+      <li><small>Administrator manual</small><a href="#host">Host · Native Linux and LXC deployment plan</a></li>
+
+      <li><small>Administrator manual</small><a href="#trust">Trust · Connect a device to built-in HTTPS</a></li>
+
+      <li><small>Administrator manual</small><a href="#access">Access · Change server connections</a></li>
+
+      <li><small>Administrator manual</small><a href="#networks">Networks · Approve private connections</a></li>
+
+      <li><small>Administrator manual</small><a href="#certificates">Certificates · Back up and recover device trust</a></li>
+
+      <li><small>Administrator manual</small><a href="#storage">Storage · Locate the database and documents</a></li>
+
+      <li><small>Administrator manual</small><a href="#reminders">Reminders · Check the timer, logs and alerts</a></li>
+
+      <li><small>Administrator manual</small><a href="#backup">Backup · Take a daily snapshot</a></li>
+
+      <li><small>Administrator manual</small><a href="#first">First backup · Take the guided setup&#x27;s first Books backup</a></li>
+
+      <li><small>Administrator manual</small><a href="#restore">Restore · Restore backup to a clean guest</a></li>
+
+      <li><small>Administrator manual</small><a href="#proxmox">Proxmox · Restore a whole LXC from a vzdump backup</a></li>
+
+      <li><small>Administrator manual</small><a href="#upgrade">Upgrade · Change releases and roll back</a></li>
+
+    </ul>
+  </aside>
+
+  <article id="overview" tabindex="-1" aria-labelledby="overview-heading">
+    <small>User manual</small>
+    <h2 id="overview-heading">Overview · What needs my attention?</h2>
+
+      <p>Choose Books at the top to return home. To practise with invented records, run the administrator guide’s disposable demo. Sign in at its temporary address. In the sample, open Continue draft and expand View weeks. April 20 and April 27 each reserve 40 hours. Bill confirmed work shows another 40 from April 13. That makes 120 confirmed hours, with 80 already spoken for and 40 still available. Return home before making changes.</p>
+
+      <p>On Monday, resume a draft before starting another invoice. The billing reminder gets emphasis at 9 a.m. Pacific. A balance becomes overdue the day after its due date. Snooze until tomorrow at 9 a.m. leaves the row visible. Undo snooze restores emphasis. A changed balance may bring it back sooner. Refresh to check current work. Nothing is emailed automatically.</p>
+
+      <p>If reminders look stale, inspect Work and Receivables directly and ask the administrator to check the scan. Snoozing never pays a bill, changes a date or confirms work.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="setup" tabindex="-1" aria-labelledby="setup-heading">
+    <small>User manual</small>
+    <h2 id="setup-heading">Setup · Set up a new book from scratch</h2>
+
+      <p>Start with the book you just paired, or open setup from an existing book. It is not the practice book. Changes you save here stay in your book. For a rehearsal with invented records, use the disposable demo in the administrator manual.</p>
+
+      <p>After signing in, choose Set up your books on Overview. If you choose Explore Books first, look for Guided setup — resume any time. Use Resume setup to pick up where you left off. If two tabs disagree, reload the older page before making another change.</p>
+
+      <p>1. Check the address you use to open Books. Ask your administrator about a fixed address or DHCP reservation if it changes often.</p>
+
+      <p>2. Enter your business name and any address, phone or contact details you want on invoices. Check the live preview before you continue.</p>
+
+      <p>3. Choose I&#x27;m starting a new business, I&#x27;m switching from another system or I want to start billing now. The last choice lets you bill new work first. The Migration reminder on Overview links to earlier records, opening balances and prior invoices. Check for weeks already billed before adding history.</p>
+
+      <p>4. Check currency, terms and payment instructions. Open advanced settings for late-payment wording. Compare the proposed invoice number with the last one you issued. The sample is a preview, not a reserved number.</p>
+
+      <p>5. Choose or add a client and service. Check the hourly rate and its effective date.</p>
+
+      <p>6. Pick the Monday of your first expected week and review reminder times. The guide never confirms a work week for you, never posts money and never changes an issued invoice.</p>
+
+      <p>7. Choose a payment account or enter a nickname, type and business or personal ownership. Leave bank credentials and account numbers out. Set opening balances separately when you have records to verify them.</p>
+
+      <p>Continue saves the step. Back returns to an earlier step. Use Save and exit if you need to stop. You can also choose Skip for now on steps 5–7 and return to those tasks later.</p>
+
+      <p>At review, Create first backup shows instructions for the server operator. Only the operator can run the command. If you choose Skip for now, the First backup reminder stays on Overview until Books records the copy. The copy stays on your server. Keep a separate off-site copy, test a restore and protect the certificate recovery package separately. See First backup in the administrator manual.</p>
+
+      <p>Choose Finish setup to close the checklist. Follow the suggested next action or open a skipped task. Check report coverage, migration and recovery separately. Completing setup does not certify any of them.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="start" tabindex="-1" aria-labelledby="start-heading">
+    <small>User manual</small>
+    <h2 id="start-heading">Start · Set up a client and an hourly rate</h2>
+
+      <p>1. Open More → Business. Check the name and contact information that should appear on invoices. Check the confirmation schedule. Use More → Clients to add the customer and Save client. Reopen the record and compare its billing details with your agreement.</p>
+
+      <p>2. In More → Services, add a reusable description such as Network support. More → Engagements connects that service to the client. Set the first service Monday carefully. A date too early can generate many weeks for review. Check the starting hours against the agreement.</p>
+
+      <p>3. Open the engagement. Use Add rate with the date the price takes effect. For a later price change, add another rate. For a typing error, correct the existing rate with a reason and check the earlier entry remains visible. Inspect open drafts for changed rates. Issued documents keep their history.</p>
+
+      <p>4. Under More, check Accounts, Payment sources and Categories. An account tracks a balance. A payment source describes how you paid. A category describes the purpose. Verify the account link before reviewing an expense. Deactivate obsolete choices to retain history. Reactivate if needed.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="cutover" tabindex="-1" aria-labelledby="cutover-heading">
+    <small>User manual</small>
+    <h2 id="cutover-heading">Cutover · Bring earlier work and balances into Books</h2>
+
+      <p>Agree the first reliable date for each account. Collect statements and outstanding invoices. Keep source originals. Before issuing anything, check invoice numbering against the last real number. Stop on a collision or an unexplained gap.</p>
+
+      <p>For older invoices, use the legacy invoice pages. Save for review, compare the PDF, number, client, dates, amounts and weeks, then Confirm review. Check covered weeks before creating drafts. If work is missing, inspect coverage before entering another copy.</p>
+
+      <p>For the opening checkpoint, select the account, boundary date and supported balance. Preview the exact effect. Compare the direction with the statement, especially for a card liability. Confirm and record this checkpoint only once. Inspect More → Journal. Opening equity accounts for the starting balance without counting it as this month’s earnings.</p>
+
+      <p>Use More → Backfill for missing earlier periods. Work through one account and supported interval at a time. Preview the batch, compare the remaining gap and totals, then confirm and check history. For errors use the historical correction preview and retain the evidence. Leave unsupported dates uncovered. A starting balance alone cannot explain past spending.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="hours" tabindex="-1" aria-labelledby="hours-heading">
+    <small>User manual</small>
+    <h2 id="hours-heading">Hours · Check a work week and fix a mistake</h2>
+
+      <p>Choose Work to see your calendar. Start with a month, then open a week or a day. Use Today to get back to the current date. Filter by client or engagement to check one job. Browsing leaves the hours alone. Open a saved week to review it or use Needs Confirmation for the pending list.</p>
+
+      <p>In Month, choose Hours worked by service date to see how many confirmed hours fell in that month. Choose Billing cycle to see each week&#x27;s share of the billing total. A whole week belongs to the month containing Wednesday, even if you took a holiday or worked on Saturday. The calendar squares always show service dates.</p>
+
+      <p>For example, March 30 through April 5, 2026 includes two March weekdays and three April weekdays. With eight hours each weekday and three hours on Saturday, you worked 16 hours in March and 27 in April. All 43 hours count toward April billing. These figures describe work and billing. Cash reports still follow payments.</p>
+
+      <p>Scheduled hours are a starting point. A weekly total without a day stays separate, so the daily figures may add up to less than the week. An invoice payment applies to the bill as a whole. A partial payment cannot tell you which dates the client paid for.</p>
+
+      <p>For an unusual week, open the week and choose Enter this week&#x27;s hours day by day. Enter the full hours worked on each date. Give a reason for each change and add a note if useful. Enter 0 for a weekday off. A blank weekday stops the save. Weekend hours start at zero. For example, four eight-hour days, Friday off and four hours on Saturday total 36 hours. Check the total before confirming.</p>
+
+      <p>Choose Save day changes only to finish later, or save and confirm to make the week ready for billing. Cancel discards unsaved changes. Books keeps the original hours and records each difference. The next standard week still starts at 40 hours. If you only have a weekly total, use the weekly adjustment controls. For confirmed time, start with Change confirmed hours and explain why.</p>
+
+      <p>In a week view of the calendar, a saved week that has never been confirmed offers Edit week for a shorter pass. Check the saved hours, change the days that differ, give each changed day a reason and save. Books records the dated differences and leaves the week waiting for confirmation, so you can confirm it afterwards on the week page. Cancel or Escape leaves the week exactly as it was, and Books offers to save, discard or keep editing if you move on while changes are unsaved. Only that kind of week shows the control: a confirmed week, a week already in a correction, a skipped week, a week held by an invoice or a week known only as a weekly total keeps the controls described above.</p>
+
+      <p>Open Work → Needs Confirmation and choose a week. Compare the client and dates. New weeks run Monday through Sunday. The standard 40 hours cover Monday through Friday, with zero on Saturday and Sunday until you add time. An older week keeps its original dates. Review on Friday at 6 p.m. Pacific. If the week is still open, Books follows up on Monday at 9 a.m. Adjust both times and days in Business settings. The Monday follow-up refers to the week just ended. Check More → Holidays for calendar coverage. A holiday never deducts hours for you.</p>
+
+      <p>In the sample, open the printed Review address. The baseline is 40 hours. For two hours off on May 12, 2026 choose that date, enter Vacation, enter -2 for Hours and add Left early. Check for 38.00 before saving. The effective total adds signed adjustments to the baseline. For 30 minutes use 0.50.</p>
+
+      <p>Save adjustment only records one change and leaves review open. For more changes, repeat with the next date. To finish, confirm the displayed total. Blank fields accept the saved hours. A partial change must be completed or cleared. Check Saved adjustments and History before retrying an interrupted save.</p>
+
+      <p>If Books says the week changed, your latest attempt was not saved. Compare the hours you saw with the saved total and your proposed change. Open the current week and check Saved adjustments before entering anything again. For example, if the week already shows 38 hours and Tuesday already has your two hours off, do not subtract them twice. Confirm the 38 hours if correct. If you opened the page before an upgrade, reopen the week first.</p>
+
+      <p>To tell two sign-ins apart, give your browser a name such as Home laptop at sign-in. Leave it blank if you prefer. Each new sign-in has a short reference. Tabs sharing one sign-in share its reference. Open Saved adjustments or History to see where a change came from. A change made from an invoice correction is labelled invoice correction there too, with the sign-in that applied it. Older entries may have no recorded sign-in.</p>
+
+      <p>Remembering a name is optional. Anyone using that browser profile may see a remembered name at sign-in. Use a neutral label without account, customer or financial details. To forget it, clear the name and leave Remember unchecked at your next successful sign-in. Existing history keeps the original label.</p>
+
+      <p>Confirm zero for a completed week with no time to bill. Skip sets the week aside and drops unsaved edits. To reopen a skipped week, give the reason and acknowledgment. For a confirmed free week, use Change confirmed hours with a reason, enter the difference and confirm again. If 38 should have been 39, add 1. Reopening temporarily removes the week from billing.</p>
+
+      <p>If you worked after confirming on Friday, use the correction path. For a week on an unsent finalized invoice, open Correct invoice and choose the day of the change. Change the hours at the matching rate and explain why. If the day is unknown, choose Day unknown and adjust the applicable rate row. Day unknown offers the regular price only: a weekend price needs the Saturday or Sunday the work actually happened on, so name that day instead. Check the total before confirming. Books keeps the previous PDF. An unknown day stays with the week, shown separately in Saved adjustments and History.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="drafts" tabindex="-1" aria-labelledby="drafts-heading">
+    <small>User manual</small>
+    <h2 id="drafts-heading">Drafts · Where did my hours go?</h2>
+
+      <p>Check Needs Confirmation, skipped or zero weeks, the client, the first service Monday and legacy coverage. Check existing drafts before entering time again. A reservation keeps the same hours off another invoice. Open the ordinary draft and choose Remove this week to free one week. Abandoning an ordinary draft releases its reservations. A paused replacement keeps its work. Resume that correction from the invoice.</p>
+
+      <p>Set an optional weekend hourly rate on the engagement for Saturday and Sunday. Leave it blank to use the regular rate. Each dated agreement has its own pair of prices. Monday uses the regular price again. In a split week, check the hours at each price and use Check amount before adding the week. For 40 hours at $100 and 5 weekend hours at $150, expect $4,750. Enter zero for unused prices. Weekend-priced hours cannot exceed the hours that week actually records on Saturday and Sunday, so record the weekend hours first. If no daily breakdown is available, enter the split yourself.</p>
+
+      <p>1. From Start an invoice choose the client and Continue to work. Check the desired weeks and Add selected weeks. For a midweek rate change, divide the actual hours between rate rows. Their sum must equal that week’s confirmed total. Fix missing rates on the engagement. Compare saved amounts before choosing Update draft to current rates.</p>
+
+      <p>2. Continue to expenses. For a client purchase use More → Purchases, capture the purchase and upload its receipt. For an expense already reviewed in Expenses, use Add to client billing there. Check the selected items against the draft to avoid charging twice. Removing an item takes effect immediately.</p>
+
+      <p>3. In More → Mileage, record the trip, date, business purpose and distance. Save trip and check the draft’s mileage support. Pricing remains open. Selected trips support a separate report and add no automatic charge. Check terms and save payment choices before leaving the draft.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="issue" tabindex="-1" aria-labelledby="issue-heading">
+    <small>User manual</small>
+    <h2 id="issue-heading">Issue · Create the PDF and record submission</h2>
+
+      <p>Review the client, number, service dates, rates, purchases, receipts, total and terms. Stop if evidence or pricing is wrong. Return to the draft and recheck after changing it. If a rate changed after the draft was built, use Update draft to current rates first: creating the PDF stays held until the saved amounts are recomputed, and the earlier amounts stay visible until you do. Choose Create invoice PDF once. Open the saved PDF and compare it with the review. If the browser stops responding, reopen Invoices and check for the issued document before trying again.</p>
+
+      <p>Submit the PDF and required receipts through your usual channel outside Books. Then use Mark as Submitted with the actual submission information. Check Receivables for the balance and due date. Issuing an unpaid invoice records a claim on the client. Cash-basis income waits for receipt of money.</p>
+
+      <p>For an error, open the linked invoice first. Check the latest document, submission and payments. Use the offered revision review for an eligible change. Compare both versions before Confirm correction. For retraction or replacement, verify the real retraction first, retain a reason and check the replacement draft before issuing it. Confirm void only for a genuine cancellation. If money is attached, inspect More → Corrections and Funds before proceeding. Never remove evidence to unlock a button. A correction that changes billed hours also records that change on the week itself: open the work week and check Saved adjustments or History, where it is labelled invoice correction.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="payments" tabindex="-1" aria-labelledby="payments-heading">
+    <small>User manual</small>
+    <h2 id="payments-heading">Payments · Record a deposit and apply it</h2>
+
+      <p>In Payments check the payer, date, amount and reference against existing entries. Save payment with the evidence available. Without a confirmed receipt date and receiving account, the payment remains pending. When the deposit arrives, use Confirm as received on that record. Verify its account and remaining unapplied amount.</p>
+
+      <p>Apply the confirmed amount to the intended invoice using Check and save. An application assigns money already received. Check the payment detail and the invoice together. In the demo a May 10 payment of $150 leaves $3,850 on a $4,000 invoice. More → Receipt review lets you preview the accounting effect and confirm the review. Check the Journal before recording anything else for that deposit.</p>
+
+      <p>If one payment covers several invoices, open Apply to invoices. Enter any amounts the customer requested first. Choose Suggest earliest due first to fill the remaining rows, or enter the whole split yourself. Books includes eligible reviewed historical invoices. Missing due dates appear last. Check their dates and balances before saving.</p>
+
+      <p>For example, with three $16,000 invoices and a $20,000 payment, Books suggests $16,000 for the first due and $4,000 for the next. If the customer wants the third invoice paid in full, put $16,000 there and $4,000 on the invoice they specify. Clear unwanted amounts or enter zero to skip a row. You can leave money unapplied.</p>
+
+      <p>Check the final amounts, funding sources and date. Suggesting a split moves no money. Choose Check and save once you agree. If Books reports a changed balance, compare it with the newer payment activity before trying again. To change a saved allocation, use the reversal procedure below.</p>
+
+      <p>Paid twice? Compare references and the statement. If only the allocation is wrong, reverse the application and reapply the same money. For a duplicate entry, inspect dependent applications and reverse the erroneous payment through its detail with evidence. For two real receipts keep both. Review excess under More → Funds and Classify only when its purpose is known.</p>
+
+      <p>To return money, Propose refund against the correct funds. Verify the recipient and amount. Cancel an unexecuted proposal if wrong. Confirm refund only with evidence of the actual return. Check the remaining credit. Reverse refund is for correcting a mistaken record. For a funded invoice correction, review the proposal and exact split, check the disposition of every cent and confirm only after comparing the original invoice and funds.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="expenses" tabindex="-1" aria-labelledby="expenses-heading">
+    <small>User manual</small>
+    <h2 id="expenses-heading">Expenses · Split a charge or replace a wrong receipt</h2>
+
+      <p>Capture expense with the date, supplier, full amount and source. Attach the receipt or leave a missing item for follow-up. Open the expense and compare Download receipt with the supplier, date and total. For a wrong receipt use Replace receipt on the correct record and verify the downloaded replacement. Purchase receipts are managed on their own purchase page.</p>
+
+      <p>Open Needs Review. For a $100 business card charge with $70 business use and $30 personal use, split the full $100. Check the preview shows $70 business expense and $30 owner draw. Business costs paid personally may instead involve an owner contribution. Check purpose independently of the funding source. Leave unclear charges for review.</p>
+
+      <p>Confirm and post this review once. Verify the Journal entry and business report. Add to client billing only for an agreed reimbursement, then check the draft. A vendor refund is a separate event. Open the original expense, preview the actual refund and check the remaining amount after confirmation. For a mistaken classification, use the correction preview, state the reason and compare the resulting entries with the original.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="statements" tabindex="-1" aria-labelledby="statements-heading">
+    <small>User manual</small>
+    <h2 id="statements-heading">Statements · Match a deposit and reconcile</h2>
+
+      <p>1. Open More → Statements. Choose the correct account and source file. Preview (reads only), inspect the dates, signs, totals and rejected rows, then Confirm this preview. If the format is unfamiliar, pause. Keep the original file. Live institution compatibility still requires separate validation.</p>
+
+      <p>2. Review the mapping and duplicate candidates before registering movements. Inspect the plan for the exact file and account. If a May 10 deposit for $150 is already in Payments, preview a match to that payment and compare identifiers before confirming. Verify one receipt in the Journal. Creating a second income entry would overstate earnings.</p>
+
+      <p>3. For a card payment or reserve transfer, compare both tracked accounts and opposite amounts. Preview the pairing and verify both sides before confirming. A transfer moves money between accounts without creating income or expense. For unmatched activity use the classification preview. Keep ambiguous rows in Needs Review.</p>
+
+      <p>4. From the account register open reconciliation. Use actual statement dates and ending balance. Save the statement PDF when available. Preview this period and investigate differences, gaps and unreviewed items. Check opening balance, sign, duplicates and missing transactions. Confirm review when supported. Inspect history and coverage afterward. Never invent a balancing charge. Recheck affected periods after a correction.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="reports" tabindex="-1" aria-labelledby="reports-heading">
+    <small>User manual</small>
+    <h2 id="reports-heading">Reports · Ask a money question</h2>
+
+      <p>Reports opens on the first of this month through today. Choose “Who owes me money?” for unpaid invoices or “Do the books balance?” for a ledger check. The other cards show cash earnings and spending by category. A card keeps your dates. Shortcuts change them to this month, the last completed month or all activity. Choose Custom dates to jump to the date fields above the cards.</p>
+
+      <p>Choose Date range for activity between two dates, or Cutoff date for a balance on one day. Choose Apply scope, then check the dates under Showing. A saved link keeps its own dates. If Books cannot use what you typed, the page says so, shows back what you sent, and names the dates it used instead. On a phone, scroll a wide table sideways to see the remaining columns. On a keyboard, Tab to a line beginning Details and press Enter to open or close it.</p>
+
+      <p>In the sample, open Reports → “Who owes me money?” (Receivables aging) and apply April 1–30, 2026. Expect $4,000 outstanding on April 30. Switch to Cutoff date, enter May 10, 2026, and apply again: the $150 received in May brings the balance to $3,850. The April reading stays $4,000. A later payment is reported apart and never folded back. Money received and money still owed are kept apart, so an unpaid invoice is money a client owes, not cash income.</p>
+
+      <p>Under the dates, read the coverage notice. Complete means every account this report must cover has reviewed dates in this window. Partial names what is still open. Each notice gives the account, the dates, what it means, and the next step. When a screen can act on it, a button opens it for exactly those dates: a statement notice opens the reconcile page with those dates already filled in, and an expense capture notice opens the exact captures it named. The line Details — what the check found holds the record evidence, including journal links. A wider date range can show more issues. Changing dates fixes nothing. Dates outside the window are never shown as resolved. Opening a notice link changes nothing: nothing is posted, reconciled, applied or cleared. The screen you land on offers a way back to the same dated report.</p>
+
+      <p>Some notices are evidence only. They name records that show the gap but have no single screen that fixes it, so no button appears. A stale target notice says the record it named is no longer in the book. Nothing was resolved.</p>
+
+      <p>Use Bookkeeping → Review month for the last completed month. Inspect account coverage, unexplained differences, pending reviews and other blockers. Compare Profit and loss, then open an account&#x27;s transactions. Check the Journal for individual postings. Mark month reviewed after resolving blockers. Outstanding invoices may remain. Needs Recheck means something affecting an earlier review has changed. Inspect the change, rerun the reports and record a fresh review.</p>
+
+      <p>More → Export opens the portable archive. With no dates typed, the export covers all posted history through today — a wider default than the reports. To compare an export with a report, type the same dates the report shows and clear the fields you are not using: a cutoff date and a range are not mixed. The preview then shows the same dates, the same coverage label and the same control totals as the reports. Re-preview changes and download the approved archive. Inspect the manifest and compare representative IDs, totals, evidence and corrections. Keep the default business scope for business sharing. Treat all files as private. Adapter packages are target-specific and need validation before import. Keep the full recovery backup separately.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="glossary" tabindex="-1" aria-labelledby="glossary-heading">
+    <small>User manual</small>
+    <h2 id="glossary-heading">Glossary · Look up a bookkeeping term</h2>
+
+      <p>Application — the part of a receipt assigned to an invoice. See Payments.</p>
+
+      <p>Baseline — the original week’s hours. See Hours.</p>
+
+      <p>Cash basis — reports money received or paid on the relevant cash date. See Issue and Payments.</p>
+
+      <p>Coverage — dates supported by available records and reviews. See Statements.</p>
+
+      <p>Credit — value still available to apply or return to the client. See Payments.</p>
+
+      <p>Draw — business resources used personally. See Expenses.</p>
+
+      <p>Journal — dated entries showing each accounting effect and its balancing lines. See Reports.</p>
+
+      <p>Reconciliation — comparing an account’s recorded activity and ending balance with an independent statement. See Statements.</p>
+
+      <p>Reservation — work held for a draft. See Drafts.</p>
+
+      <p>Reversal — a linked entry that offsets an earlier action and preserves the record. See Payments.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="install" tabindex="-1" aria-labelledby="install-heading">
+    <small>Administrator manual</small>
+    <h2 id="install-heading">Install · Start a clean practice book</h2>
+
+      <p>Keep a copy of this file, REMINDERS.md, the approved source revision, requirements and an offline package set with the recovery kit. Record the exact absolute data path, service identity, host name and backup snapshot ID privately. You can read these files during an outage.</p>
+
+      <p>Use Python 3.12 or 3.13 with venv, pip and SQLite on local storage. Run from the Books folder. The commands below use a Linux shell. On Windows use .venv\Scripts\python.exe in place of python after creating the environment. Select an empty data directory for every rehearsal. Never point a test at the owner’s book.</p>
+
+      <pre><code>python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pip check
+export DJANGO_DATA_DIR=&quot;$(mktemp -d)/book&quot;
+export DJANGO_DEBUG=1
+export DJANGO_ALLOWED_HOSTS=127.0.0.1
+python manage.py migrate --noinput
+python manage.py check</code></pre>
+
+      <p>On Windows PowerShell, use these equivalents in a fresh console.</p>
+
+      <pre><code>py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+$env:DJANGO_DATA_DIR = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
+$env:DJANGO_DEBUG = &#x27;1&#x27;
+$env:DJANGO_ALLOWED_HOSTS = &#x27;127.0.0.1&#x27;
+.\.venv\Scripts\python.exe manage.py migrate --noinput
+.\.venv\Scripts\python.exe manage.py check</code></pre>
+
+      <p>Expect migrations to finish and checks to report no issues. Stop on missing dependencies or a database error. Confirm interpreter, absolute path, free space and directory permissions before retrying. For an offline reinstall use pip install --no-index --find-links /path/to/verified-wheels -r requirements.txt with a complete matching wheel set prepared on a connected staging machine. Archive the tested dependency versions as transitive packages can change.</p>
+
+      <p>For the disposable demo use python scripts/demo_books.py instead of creating a permanent login. Follow the temporary address and credentials in the console. Stop with Ctrl+C. The demo creates and discards its own book. Run python scripts/demo_books.py --check for a synthetic backup and recovery check.</p>
+
+      <p>Open START_HERE.html beside the demo and follow its six steps with the owner. Every record in it is invented. Step 2 practises the report dates: April 1–30 shows $4,000 outstanding and the May 10 cutoff shows $3,850 after the synthetic $150 payment. Step 6 asks the owner to search both manuals. Repeating the steps on a phone width and with the keyboard is part of the rehearsal.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="owner" tabindex="-1" aria-labelledby="owner-heading">
+    <small>Administrator manual</small>
+    <h2 id="owner-heading">Owner · Create a login or reset a forgotten password</h2>
+
+      <p>The browser name is a convenience label. A user can type any name or omit it. Neither a name nor a matching network address proves who used the browser. The short reference in workweek history distinguishes sign-ins. It cannot be used to log in. Treat history and backups as private. Clearing browser cookies can remove a remembered label without changing recorded history.</p>
+
+      <p>Confirm the correct book and authorized owner before working in the service environment. Generate a unique password in the owner’s password manager. Supply it only to the creation process. In Bash use a hidden prompt.</p>
+
+      <pre><code>read -rs -p &#x27;New owner password: &#x27; OWNER_PASSWORD
+export OWNER_PASSWORD
+python manage.py create_owner --username owner
+unset OWNER_PASSWORD</code></pre>
+
+      <p>In PowerShell 7 use a masked prompt and clear the variable even if the command fails.</p>
+
+      <pre><code>$env:OWNER_PASSWORD = Read-Host &#x27;New owner password&#x27; -MaskInput
+try { .\.venv\Scripts\python.exe manage.py create_owner --username owner } finally { Remove-Item Env:OWNER_PASSWORD }</code></pre>
+
+      <p>An existing account stays unchanged. A different second owner is refused. For local practice run python manage.py runserver 127.0.0.1:8000 and visit http://127.0.0.1:8000/ in a private window. Expect sign-in before Overview. Sign out and check the same protected page again. Stop the development server with Ctrl+C.</p>
+
+      <p>Forgot password? In a trusted console with the same service settings, use the existing username and enter the new password twice.</p>
+
+      <pre><code>python manage.py changepassword owner</code></pre>
+
+      <p>Expect a success message. Verify a fresh login and that the old session requires authentication again. If the username is missing, check the database path and restore history before doing anything else. Avoid repeated login attempts while throttled. Never create a second database to fix login trouble.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="host" tabindex="-1" aria-labelledby="host-heading">
+    <small>Administrator manual</small>
+    <h2 id="host-heading">Host · Native Linux and LXC deployment plan</h2>
+
+      <p>Production commissioning is still open. Use a small Linux guest with local persistent storage, a dedicated unprivileged books user, systemd and one web worker. Keep the release under /opt/books, private data under /var/lib/books and protected configuration under /etc/books. Let the service read code and write only its data and required runtime directories. Keep data mode 0700 and the environment file root-owned mode 0600 for systemd. Confirm guest mount persistence and ownership after reboot.</p>
+
+      <p>Set DJANGO_DATA_DIR=/var/lib/books, DJANGO_DEBUG=0 and DJANGO_ALLOWED_HOSTS to the explicit internal host names separated by commas. Obtain DJANGO_SECRET_KEY from the owner’s protected secret store. For a new installation generate a long random key once with a password manager and escrow it separately. Keep OWNER_PASSWORD out of the service configuration. Run all checks as the service identity with that environment loaded.</p>
+
+      <pre><code>python manage.py check --deploy
+python manage.py showmigrations --plan
+python manage.py migrate --plan</code></pre>
+
+      <p>Resolve every warning before launch. After a verified backup, apply reviewed migrations and verify python manage.py migrate --check. A new empty installation needs initial migration before owner creation.</p>
+
+      <p>Use a separately approved and pinned production WSGI server for config.wsgi:application. The project requirements do not install a production web server. Example service settings for a host provisioned with Gunicorn follow. Confirm paths and port with the administrator first.</p>
+
+      <pre><code>[Unit]
+Description=Books
+After=network.target
+[Service]
+User=books
+WorkingDirectory=/opt/books
+EnvironmentFile=/etc/books/books.env
+ExecStart=/opt/books/.venv/bin/gunicorn --workers 1 --bind 127.0.0.1:8010 config.wsgi:application
+Restart=on-failure
+UMask=0077
+[Install]
+WantedBy=multi-user.target</code></pre>
+
+      <p>Keep the HTTPS proxy on that host for this loopback example. Restrict entry to LAN/VPN. The proxy must preserve the allowed Host and replace inbound X-Forwarded-Proto with https for TLS requests. Keep the worker port private and never serve the data directory as static files. Test the certificate, HTTP redirect, login, sign-out and private downloads through the proxy. For redirect loops check the forwarded protocol. For a rejected host check the explicit allowlist. Keep debug disabled.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="trust" tabindex="-1" aria-labelledby="trust-heading">
+    <small>Administrator manual</small>
+    <h2 id="trust-heading">Trust · Connect a device to built-in HTTPS</h2>
+
+      <p>Use this procedure for the native preview with built-in HTTPS. Each installation has its own certificate authority. If you chose an existing reverse proxy, use its trusted address and certificate instead. Keep access private. Reserve the guest address in DHCP or use a static address to keep bookmarks stable.</p>
+
+      <p>1. Start at the trusted guest console. Find the latest prepared HTTPS links and public root SHA-256 fingerprint. Use an address your device can reach. Keep brackets around IPv6 addresses. A prepared link means the server has chosen an address. Check the service if it does not respond.</p>
+
+      <pre><code>sudo journalctl -b -u books -e
+systemctl status books</code></pre>
+
+      <p>2. Obtain the public root on that same guest. Save only the lines from BEGIN CERTIFICATE through END CERTIFICATE, including both markers, in a plain text file named books-root.crt. Never copy the signing key to a client.</p>
+
+      <pre><code>sudo /usr/bin/python3 -I -B -S /opt/books/server.py network-root</code></pre>
+
+      <p>3. Verify the file on the receiving device. Compare its certificate SHA-256 against the fingerprint from the trusted console. With OpenSSL use the command below. Ignore case and colon separators. Hashing the text file directly gives a different result. On a mismatch, stop, verify the guest identity, retrieve a fresh copy and compare again.</p>
+
+      <pre><code>openssl x509 -in books-root.crt -noout -fingerprint -sha256</code></pre>
+
+      <p>4. Trust only the verified root. A root can authorize certificates for other sites too. Limit trust to the users and devices that need Books. On Windows, open certmgr.msc for the current user. Under Trusted Root Certification Authorities, use Certificates, All Tasks, Import and choose the verified file. On macOS, use Keychain Access to add the file to the login keychain and review its SSL trust settings. If a browser has a separate list of trusted authorities, check its settings as well.</p>
+
+      <p>5. Open the console&#x27;s HTTPS link. Stop on a browser warning. Check the address, clock, certificate and trust store before trying again. Only claim a fresh book once. On another device, repeat the certificate checks and use your existing login. An unexpected invitation to set up a new book is a reason to stop and check the server and storage.</p>
+
+      <p>6. To remove trust, return to each store you used, identify this installation&#x27;s root by its recorded certificate fingerprint and remove only that entry. Check separate browser stores. Restart the browser and verify that the retired certificate is no longer trusted. If trust remains, check for a system-wide or managed copy with your administrator.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="access" tabindex="-1" aria-labelledby="access-heading">
+    <small>Administrator manual</small>
+    <h2 id="access-heading">Access · Change server connections</h2>
+
+      <p>Use the authenticated guest console for connection changes. Keep the console open until you can sign in again. Record the current settings first. Changing the listener interrupts open requests. Check saved results before resubmitting work.</p>
+
+      <pre><code>sudo /usr/bin/python3 -I -B -S /opt/books/books_admin.py access</code></pre>
+
+      <p>1. Choose built-in HTTPS to set a private DNS name or clear it for IP access only. Use a name you control. The installer also accepts a name. Keep the original IP link. Review the A and AAAA records on the pairing screen or under Business → Backup readiness and HTTPS certificates. Copy only the reachable addresses into your private DNS. Update them after a lease change. Visit the named HTTPS address on your own device, check the certificate, sign in and check the business before bookmarking it. Keep using the IP if the name fails.
+2. For an existing private HTTPS proxy, set the proxy certificate and firewall first. Permit port 8080 only from the proxy. Have it replace forwarded headers and send the configured Host and X-Forwarded-Proto https. Enter that name and the single IPv4 source seen by Books. Test sign-in through the proxy. Manage IPv6 there. When returning to built-in HTTPS, remove the proxy route. Check all private interfaces before authorizing first selection, verify the root fingerprint and trust it on each device. A switch preserves the installation and book. If a restart or login fails, check the service journal at the console and reselect the previous settings.
+3. The IPv6 option affects only Books. To turn it off, check the working IPv4 HTTPS link on your device and type its address when prompted. A failed check leaves the current profile intact. Ubuntu, SSH and other services keep their settings.
+4. Expert HTTP exposes passwords, sessions and financial records. Use only after pairing, on a private isolated network. The menu requires the full phrase shown. Restarted Books uses the approved IP addresses on port 8081. Login and signed-in pages display a warning. Pairing and web network decisions remain unavailable. Select the same menu item again to restore HTTPS. Verify HTTPS before continuing and change any password exposed to an untrusted network. A browser that remembers HTTPS may reject the HTTP link. Do not bypass browser protections.</p>
+
+      <p>For protected configuration instead of the menu, the root operator can place a regular root-owned file at /etc/books/expert-http.json. Allow the service to read it. Neither the file nor its directory may allow group or other writes. Use the current installation_id from /etc/books/installation.json in place of the example. Never copy the pairing or bootstrap fields. Restart books.service after changing the file. Remove this file and restart to return to HTTPS. Do not include it in book recovery.</p>
+
+      <pre><code>{&quot;installation_id&quot;:&quot;replace-with-your-installation-id&quot;,&quot;acknowledgement&quot;:&quot;I ACCEPT UNENCRYPTED PASSWORDS AND FINANCIAL DATA&quot;}</code></pre>
+
+      <p>Optional local discovery requires an existing Avahi daemon and the system Python D-Bus bindings. Choose a unique name such as books.local and built-in HTTPS. Only enable this service if multicast discovery is appropriate on the approved private interfaces. The first command enables it and the second turns it off. A name conflict or unavailable service leaves the IP link usable. Check the discovery journal and choose another name before retrying. Books never updates your DNS provider.</p>
+
+      <pre><code>sudo systemctl enable --now books-discovery.service
+sudo systemctl disable --now books-discovery.service</code></pre>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="networks" tabindex="-1" aria-labelledby="networks-heading">
+    <small>Administrator manual</small>
+    <h2 id="networks-heading">Networks · Approve private connections</h2>
+
+      <p>With built-in HTTPS, Books follows a changed address on the same approved interface and subnet. New interfaces, VPNs and subnets wait for approval. A gateway or DHCP server change can produce a warning in the service journal. Check unexpected changes with your network administrator. The network timer checks about once a minute. An address change can briefly interrupt the browser connection. Reopen the new link and check the saved result before repeating a form submission.</p>
+
+      <p>Personal installations initially allow the owner to review pending networks. Managed installations reserve decisions for the server operator until the operator grants web access. From a device on a working approved network, sign in and open More → Business → Backup readiness and HTTPS certificates → Review private networks. Compare the interface and subnet with the server. Enter your password again to approve or deny one pending entry. Reload if another operator has already acted.</p>
+
+      <p>If the browser cannot reach Books, log in at the guest console. The first command opens the network menu. The second lists the policy, approved, missing, denied and pending networks, and decision history. Menu changes and commands work before and after owner pairing.</p>
+
+      <pre><code>sudo /usr/bin/python3 -I -B -S /opt/books/books_admin.py network
+sudo /usr/bin/python3 -I -B -S /opt/books/books_admin.py network status</code></pre>
+
+      <p>If several interfaces were present on first startup, select the intended interface at the console. Replace eth0 with the actual interface name. This first selection covers its eligible private subnets. Review them first. An already initialized book can use the menu for individual subnets.</p>
+
+      <pre><code>sudo /usr/bin/python3 -I -B -S /opt/books/service_boot.py select eth0</code></pre>
+
+      <p>Direct examples follow. Replace the sample interface and address range. Deny leaves a pending route closed. Revoke stops the running listener before withdrawing approval. This disconnects active users. Books requests a fresh start on the remaining approved routes. Reconsider returns a denied route for review. Neither revoking web permission nor changing administration policy changes bookkeeping access.</p>
+
+      <pre><code>sudo /usr/bin/python3 -I -B -S /opt/books/books_admin.py network approve eth1 10.0.0.0/24
+sudo /usr/bin/python3 -I -B -S /opt/books/books_admin.py network web off</code></pre>
+
+      <p>Choose 7, 14, 30 or 60 days for missing network approvals. The default is 30 days. Count from the last observation, including time powered off. A quiet connected network is still present. If the last approval expires, reapprove at the console. For recovery from a whole guest backup, keep it isolated and follow the Proxmox procedure below.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="certificates" tabindex="-1" aria-labelledby="certificates-heading">
+    <small>Administrator manual</small>
+    <h2 id="certificates-heading">Certificates · Back up and recover device trust</h2>
+
+      <p>The standard Linux installation uses a private directory at /var/lib/books-ca on the same disk. An ordinary Books backup omits HTTPS keys. A full guest backup can capture them. Protect that archive and check its contents with the host administrator. Books cannot verify exclusions on the host.</p>
+
+      <p>Optional separation is an operator task after installation. The fresh installer refuses a pre-existing /var/lib/books-ca. First export and verify the authority as described below. With the guest isolated and the services stopped, have the administrator migrate that directory to a dedicated persistent volume at the same path. Keep it accessible only to root. Avoid leaving a hidden copy on the original disk. Configure both services to require the mount and confirm the fingerprint after restart. On Proxmox, check backup inclusion for that mount point and test a disconnected restore. Account for older backups separately. See the Proxmox section for guest recovery.</p>
+
+      <p>On the native preview, run the following at the authenticated server terminal. Use a unique package name each time. Choose a long, unique passphrase and store it separately. The second command checks the package against this installation&#x27;s recorded public fingerprint.</p>
+
+      <pre><code>sudo /usr/bin/python3 -I -B -S /opt/books/books_admin.py ca-export first
+sudo /usr/bin/python3 -I -B -S /opt/books/books_admin.py ca-check first</code></pre>
+
+      <p>Move the verified first.books-ca file from /var/lib/books-network to private offline storage. Record the public SHA-256 fingerprint separately. Do not include either the passphrase or the private key in a support request.</p>
+
+      <p>If the authority is lost, keep the guest isolated. Preserve the original installation profile and network approval record. Stop the timer, refresh service and web service. Preserve any remaining authority directory privately outside its original path. Recovery requires an absent destination and never overwrites an existing directory. If a separate volume is mounted there, recover into the standard layout in isolation first and have the host operator move the verified directory back onto protected storage before restarting.</p>
+
+      <pre><code>sudo systemctl stop books-network-refresh.timer books-network-refresh.service books.service</code></pre>
+
+      <p>For a lost key with a safe backup, return the encrypted package to /var/lib/books-network under its original name, root-owned and mode 0600. Check it again and then restore. Use the fingerprint from independent records. Stop on a mismatch.</p>
+
+      <pre><code>sudo /usr/bin/python3 -I -B -S /opt/books/books_admin.py ca-check first
+sudo /usr/bin/python3 -I -B -S /opt/books/books_admin.py ca-restore first</code></pre>
+
+      <p>If the key may have leaked, remove the old trust from every device. If the package or passphrase is lost, you can still recover the financial data. To deliberately issue a different root in place of a lost or compromised one, use the following command instead of ca-restore. It requires the recorded old fingerprint and explicit confirmation.</p>
+
+      <pre><code>sudo /usr/bin/python3 -I -B -S /opt/books/books_admin.py ca-replace</code></pre>
+
+      <p>Review approved networks before reconnecting. Restart Books and the timer only after checking the restored guest. Verify the public fingerprint and HTTPS link using the Trust section. Enroll every device again after replacement and create a new encrypted recovery package.</p>
+
+      <pre><code>sudo systemctl start books.service books-network-refresh.timer</code></pre>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="storage" tabindex="-1" aria-labelledby="storage-heading">
+    <small>Administrator manual</small>
+    <h2 id="storage-heading">Storage · Locate the database and documents</h2>
+
+      <p>The default checkout data folder is for development. Inspect the effective location and SQLite journal mode in the intended environment.</p>
+
+      <pre><code>python manage.py shell -c &quot;from django.conf import settings; print(settings.DATA_DIR)&quot;
+python manage.py shell -c &quot;from django.db import connection; print(connection.cursor().execute(&#x27;PRAGMA journal_mode&#x27;).fetchone())&quot;</code></pre>
+
+      <p>Expect the chosen local path and wal. The database is db.sqlite3. Active WAL writes can also live in db.sqlite3-wal alongside db.sqlite3-shm. Leave these together. Keep invoices, receipts, legacy, statement-imports, statement-reconciliation-evidence and any other data folders private. Some appear only after first use. Preserve the complete tree. Several document records contain absolute paths, so plan to restore at the identical absolute location in an isolated guest.</p>
+
+      <p>On a lock error check for overlapping writers, full disks and unexpected workers. Stop new writes and preserve the files before diagnosing persistent failures. For a missing attachment check the recorded path, permissions and backup hash. Never substitute a similarly named file.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="reminders" tabindex="-1" aria-labelledby="reminders-heading">
+    <small>Administrator manual</small>
+    <h2 id="reminders-heading">Reminders · Check the timer, logs and alerts</h2>
+
+      <p>Business settings controls two Pacific times. The default first review is Friday at 6 p.m. The follow-up is the first Monday at 9 a.m. after review, only for open weeks. Both refer to the same weekly task. Check a second scan for duplicate tasks and confirm a test week to clear it. Neither prompt confirms a week, posts anything or creates an invoice. The billing reminder runs independently.</p>
+
+      <p>Follow the example units in REMINDERS.md. Use the same environment, account and working directory for the web process and timer. Test the command manually before enabling the timer.</p>
+
+      <pre><code>python manage.py scan_reminders
+systemctl daemon-reload
+systemctl enable --now books-reminders.timer
+systemctl list-timers books-reminders.timer
+journalctl -u books-reminders.service -n 30
+journalctl -u books.service -n 30</code></pre>
+
+      <p>Expect a successful scan and a fresh Overview timestamp. The timer runs every 15 minutes. Investigate after 30 minutes without success. Check free space, service credentials, migrations and storage access, then rerun the command. It catches up missed work. Use Work and Receivables directly meanwhile.</p>
+
+      <p>Configure host monitoring for failed services, stale scans, missed daily backups, low space and failed repository checks. Test delivery to the owner with a simulated failure before launch. Log timestamps, action IDs and errors. Keep financial details, request bodies, document contents, secrets and raw logs out of support messages.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="backup" tabindex="-1" aria-labelledby="backup-heading">
+    <small>Administrator manual</small>
+    <h2 id="backup-heading">Backup · Take a daily snapshot</h2>
+
+      <p>Have the owner supply the encrypted off-host restic repository configuration and password file from protected storage. Keep an independent off-host copy and escrow recovery keys outside both the guest and repository. Backup rotation keeps 30 daily, 12 monthly and 8 annual points. Preserve primary records. A portable business export omits recovery state and may exclude personal activity.</p>
+
+      <p>Schedule a quiet daily window. Ensure enough protected staging space. Stop the timer and web service, wait for active reminder and maintenance jobs to finish, then confirm there are no writers. Run the snapshot as the service user with a new private local staging path outside the data root. The parent must already exist.</p>
+
+      <pre><code>systemctl stop books-reminders.timer books.service
+systemctl is-active books-reminders.service
+umask 077
+stage=&quot;/var/lib/books-staging/$(date +%Y%m%d-%H%M%S)&quot;
+python scripts/snapshot_books.py /var/lib/books &quot;$stage&quot; --writers-stopped</code></pre>
+
+      <p>Expect the reminder service to be inactive before copying. The flag acknowledges that you stopped writers. The helper uses the SQLite backup API, checks integrity and foreign keys and compares copied file hashes. Stop on any error. Treat incomplete staging as unusable and retry in a new directory. Once snapshotting finishes, restart services and check Overview even if the off-host job needs retrying.</p>
+
+      <pre><code>systemctl start books.service books-reminders.timer
+restic backup --tag books &quot;$stage&quot;
+restic snapshots --tag books
+restic check --read-data</code></pre>
+
+      <p>Use system privileges only for service administration. Keep the snapshot ID with its build and data path. Schedule repository reads and periodic full recovery drills. With changing stage names, group the dedicated Books snapshots by host and tag when reviewing retention. Inspect a dry run before authorizing rotation after a successful restore.</p>
+
+      <pre><code>restic forget --tag books --group-by host,tags --keep-daily 30 --keep-monthly 12 --keep-yearly 8 --dry-run</code></pre>
+
+      <p>If a backup fails alert the owner, preserve the last verified copy and protect local staging until a successful retry. Do not count a local snapshot as disaster recovery. For the guided setup&#x27;s first Books backup on a native private host, use the First backup section below.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="first" tabindex="-1" aria-labelledby="first-heading">
+    <small>Administrator manual</small>
+    <h2 id="first-heading">First backup · Take the guided setup&#x27;s first Books backup</h2>
+
+      <p>The guided setup&#x27;s first Books backup is the same kind of local copy taken on an open book. Only this local command records the first-backup evidence; no browser action can take a backup or mark one complete. It pauses the book briefly, copies the database and documents into a new private directory, verifies the copy from its own bytes, and only then records the evidence. It never overwrites a destination, refuses a path that passes through a link, and refuses a destination inside the book data, the installation record, the settings, the network key storage or the release tree. While a maintenance hold is recorded it refuses: use the freeze and `server.py backup` procedure under Upgrade instead.</p>
+
+      <p>Use a native private installation on Ubuntu 26.04 with the interpreter shown by the installed unit. First read the book&#x27;s state.</p>
+
+      <pre><code>systemctl cat books.service
+sudo -u books /usr/bin/python3.14 -I -B -S /opt/books/server.py status</code></pre>
+
+      <p>Expect storage book, maintenance open, ledger match and schema_compatible true. Record the reported database_head and database_migrations. Stop on a hold, an unmatched installation record or an incompatible schema.</p>
+
+      <p>Create the private staging parent once, then take the backup as the books service account into a new timestamped directory outside `/var/lib/books`.</p>
+
+      <pre><code>sudo install -d -m 700 -o books /var/lib/books-staging
+umask 077
+stage=/var/lib/books-staging/$(date +%Y%m%d-%H%M%S)
+sudo -u books /usr/bin/python3.14 -I -B -S /opt/books/server.py first-backup &quot;$stage&quot;
+echo &quot;stage=$stage&quot;</code></pre>
+
+      <p>On the first successful run for this guided book, expect verified true, recorded true, members and bytes, and a snapshot whose database_head and database_migrations match what status reported. setup_marker reads recorded, saved_after_skip when the owner first chose Skip for now, or already_recorded on a repeat. A repeat reports recorded false because the original receipt stays in place. If the command fails, stop and read the reason. If recording failed after verification, retain the copy and retry with a new destination.</p>
+
+      <p>Verify the kept copy from its own bytes and record its hash. Replace STAGE with the printed path.</p>
+
+      <pre><code>sudo -u books /usr/bin/python3.14 -c &quot;import sqlite3,sys; c=sqlite3.connect(&#x27;file:&#x27; + sys.argv[1] + &#x27;?mode=ro&#x27;, uri=True); print(c.execute(&#x27;PRAGMA integrity_check&#x27;).fetchall(), c.execute(&#x27;PRAGMA foreign_key_check&#x27;).fetchall())&quot; STAGE/db.sqlite3
+sudo -u books sha256sum STAGE/db.sqlite3</code></pre>
+
+      <p>Expect a single ok and an empty foreign-key list. Keep the hash privately with the date, build and stage name. Sign in as the owner and confirm Overview no longer shows the First backup reminder.</p>
+
+      <p>If you restore this first copy, the reminder may return. Books writes the receipt only after it verifies the copy, so the first snapshot cannot contain its own receipt. Check the restored records first. Once the restored book is back in service, take a new backup to a fresh directory to clear the reminder.</p>
+
+      <p>Keep this copy distinct from the other protections. It is a local copy on the same server, not an off-host copy: make the independent off-host copy with the restic procedure above, and follow the Restore and Proxmox sections for a tested restore, which this command does not perform. It carries the book, its signing key and its documents, not the installation&#x27;s certificate authority under /var/lib/books-ca; export and check that separate recovery package under Certificates. A recorded first-backup marker says Books recorded this local copy — nothing more.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="restore" tabindex="-1" aria-labelledby="restore-heading">
+    <small>Administrator manual</small>
+    <h2 id="restore-heading">Restore · Restore backup to a clean guest</h2>
+
+      <p>Use this procedure for a daily snapshot from snapshot_books.py. A maintenance copy made with server.py backup belongs to the controlled rollback procedure under Upgrade and requires the original held source. Never remove a hold to serve a backup.</p>
+
+      <p>For a native M12 installation, keep a protected recovery kit alongside your backup plan. Save the matching software and dependencies, /etc/books/installation.json and /var/lib/books-init/installation.json separately from the daily data snapshot. Preserve the hidden application signing key in the data snapshot. Review network access from the isolated console and recover or replace the certificate authority separately. Keep expert HTTP disabled. A financial snapshot alone does not contain everything needed to bring the server back online.</p>
+
+      <p>1. Keep the original guest isolated. Stop writers. Obtain the matching release, dependency set, protected settings, repository credentials and snapshot ID. Recreate the same absolute data location on a different guest with no access to the original files. Keep timers and outbound integrations off.</p>
+
+      <pre><code>restic snapshots --tag books
+restic restore SNAPSHOT_ID --target /srv/books-restore</code></pre>
+
+      <p>For a clean Ubuntu 26.04 replacement, restore the matching software before starting services. Installing a fresh setup package normally would initialize a new book. Instead, verify the private package against your saved checksum and extract it without running its installer. The following example uses a root shell on a clean, isolated guest with the required system packages already installed. Stop if an application, settings, unit or account definition already exists. Run the block in a subshell so a failed check stops the sequence.</p>
+
+      <pre><code>(
+  set -eu
+  umask 077
+  test ! -e /opt/books
+  test ! -e /etc/books
+  test ! -e /var/lib/books
+  test ! -e /var/lib/books-init
+  test ! -e /usr/lib/sysusers.d/books.conf
+  test -z &quot;$(find /etc/systemd/system -maxdepth 1 -name &#x27;books*&#x27; -print -quit)&quot;
+  mkdir /srv/books-software
+  dpkg-deb -x /root/matching-books.deb /srv/books-software
+  cd /srv/books-software
+  cp -aT opt/books /opt/books
+  cp -a etc/systemd/system/books* /etc/systemd/system/
+  install -m 644 usr/lib/sysusers.d/books.conf /usr/lib/sysusers.d/books.conf
+  systemd-sysusers /usr/lib/sysusers.d/books.conf
+  systemctl daemon-reload
+)</code></pre>
+
+      <p>Keep /usr/lib/sysusers.d/books.conf in place. Even when the books user already exists, books-identity.service reads that file on startup. If the unit reports a missing books.conf, restore the definition from the same package and retry the unit. Do not run init. Extraction does not register the package with the system package manager or enable startup. Record the exact release used. Restore the separately protected installation profile and ledger, and check ownership for the new service account before preflight. A distribution package alone contains neither your book nor its matching installation ledger.</p>
+
+      <p>2. Find the restored timestamped folder under the target. Verify its identity before copying its contents to the original absolute path on the clean guest. The destination must be absent. Example for a service user with suitable permissions and a known restored stage path in RESTORED_STAGE follows.</p>
+
+      <pre><code>test -f &quot;$RESTORED_STAGE/db.sqlite3&quot; &amp;&amp; test ! -e /var/lib/books &amp;&amp; cp -aT &quot;$RESTORED_STAGE&quot; /var/lib/books</code></pre>
+
+      <p>3. Check ownership and private permissions. Restore the matching profile and installation record at their original paths. Never initialize a replacement book. With the restored settings loaded, check integrity and migration state before starting a worker.</p>
+
+      <pre><code>python -c &quot;import os,sqlite3,pathlib; p=pathlib.Path(os.environ[&#x27;DJANGO_DATA_DIR&#x27;])/&#x27;db.sqlite3&#x27;; c=sqlite3.connect(p.as_uri()+&#x27;?mode=ro&#x27;,uri=True); print(c.execute(&#x27;PRAGMA integrity_check&#x27;).fetchall(),c.execute(&#x27;PRAGMA foreign_key_check&#x27;).fetchall())&quot;</code></pre>
+
+      <p>For the native package, use the matching server.py launcher as the Books service account. Check preflight for the expected identity and compatible schema. Stop on any mismatch, incomplete job or unexpected hold. For a healthy open book, run the following while still isolated, using a new private staging path for the comparison copy. This clears sessions left in the daily snapshot. Confirm that an old browser session cannot access an invoice and sign in again.</p>
+
+      <pre><code>server.py preflight
+server.py freeze
+server.py backup &lt;new private staging path&gt;
+server.py verify-backup &lt;same staging path&gt;
+server.py return-service &lt;same staging path&gt;</code></pre>
+
+      <p>For a source checkout with manage.py, check the configured deployment separately.</p>
+
+      <pre><code>python manage.py migrate --check
+python manage.py check --deploy</code></pre>
+
+      <p>4. Expect a single ok and an empty foreign key result. Compare record counts, balances and dated reports with the backup record. Sign in on the isolated host and download current and historical PDFs and receipts. Compare sha256sum output against saved hashes. Verify access is denied after sign-out. Check statement evidence and reminder state. Record the snapshot, reviewer, discrepancies and recovery time privately.</p>
+
+      <p>5. On any mismatch keep the recovered guest offline. Check paths and build, then rehearse another verified snapshot. Reconcile newer work before approving a switch. Never overwrite newer owner records. Resume one scheduler only after the owner approves the recovered book.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="proxmox" tabindex="-1" aria-labelledby="proxmox-heading">
+    <small>Administrator manual</small>
+    <h2 id="proxmox-heading">Proxmox · Restore a whole LXC from a vzdump backup</h2>
+
+      <p>A full guest restore can bring back old logins, SSH keys, network permissions and scheduled jobs. Books may have no way to detect the rewind. Even a recent backup can predate a VPN revocation. Start from the Proxmox console and keep the restored guest isolated until you have reviewed access.</p>
+
+      <p>With built-in HTTPS, a whole-guest backup can include the root signing key under /var/lib/books-ca. Protect the archive and every restored copy as carefully as the live server. The application signing key in a book backup serves a different purpose. If a guest archive may have leaked, keep the copy isolated, remove trust in the exposed root on every device and plan replacement and re-enrollment before reconnecting. A matching fingerprint alone cannot rule out a copied signing key.</p>
+
+      <p>1. Preserve the original guest and backup. Record the backup date, original container ID and last known good transaction. From the backup storage in Proxmox, open Backups, select the archive and choose Restore. Use a new, unused container ID. Cancel any overwrite prompt. Leave automatic startup and start after restore off. For a drill, keep the copy isolated for its entire lifetime.</p>
+
+      <p>2. Before boot, open the restored container&#x27;s Network settings and disconnect every adapter, including secondary interfaces. Keep it off live bridges, VPNs and proxies. Under Resources, inspect every mount point. The contents of bind mounts and device mounts are excluded from vzdump. Check backup coverage for other volumes too. Restore missing data to separate storage. Never attach the original writable database or document folders to the copy. Stop here if you cannot verify isolation.</p>
+
+      <p>3. Boot the isolated guest. An authorized node administrator can use the Proxmox node shell to enter the copy without the guest password. Replace NEW_ID with the new numeric ID. The restored hostname can match the original. Check the ID and disconnected network before entering. Stop if the root disk belongs to the original.</p>
+
+      <pre><code>pct config NEW_ID
+pct enter NEW_ID</code></pre>
+
+      <p>Run the following inside the copy. All six units should be inactive. The status command returns a nonzero exit code when none is active. Review jobs that ran during boot. Network startup may fail while disconnected. Leave the guest isolated across any restart.</p>
+
+      <pre><code>sudo systemctl stop books-reminders.timer books-reminders.service books-network-refresh.timer books-network-refresh.service books-operator.socket books.service
+systemctl is-active books-reminders.timer books-reminders.service books-network-refresh.timer books-network-refresh.service books-operator.socket books.service
+sudo journalctl -b -u books-init.service -u books.service -u books-reminders.service</code></pre>
+
+      <p>4. Check the guest clock, installed release, book identity, database, documents, protected settings and separate installation record. Use the interpreter shown by the installed unit. The example uses Ubuntu 26.04. On Ubuntu 24.04 use python3.12 instead.</p>
+
+      <pre><code>systemctl cat books.service
+sudo -u books /usr/bin/python3.14 -I -B -S /opt/books/server.py status</code></pre>
+
+      <p>5. Stop on missing storage, a different book, a migration hold or an unexpected blank setup screen. Never initialize a replacement book to clear an error. Compare balances, transaction counts, invoice PDFs and receipts with independent evidence as described under Restore. Reconcile anything entered after the backup before switching.</p>
+
+      <p>6. Review access from the console. Compare each interface, address range, firewall rule, VPN membership, trusted proxy and administrator key with current records outside the backup. A full rewind cannot be automatically detected. On a built-in HTTPS installation with the network menu, stop the following services while isolated, then withdraw restored approvals. Review the printed history and confirm only after checking isolation. This also removes web permission. Reapprove only the networks you still intend to use through the server console. Keep revoked or uncertain routes disconnected. Verify fingerprints and review credentials that changed after the snapshot.</p>
+
+      <pre><code>sudo systemctl stop books-network-refresh.timer books-network-refresh.service books.service
+sudo /usr/bin/python3 -I -B -S /opt/books/books_admin.py network review-restore
+sudo /usr/bin/python3 -I -B -S /opt/books/books_admin.py network status</code></pre>
+
+      <p>Type ISOLATED only after checking the guest is disconnected. Check that approved is empty, web is false and withdrawn approvals appear in history as revoked. Leave them withdrawn during a drill.</p>
+
+      <p>7. Invalidate restored sessions before admitting clients. For a healthy, open, matching M12 installation, use the Upgrade section&#x27;s freeze, fresh private backup, verify-backup and compatible return-service steps while isolated. Use a new destination. Check the session invalidation result. Never use a plain thaw as a substitute. If the release cannot clear old sessions, stay isolated until you have a tested recovery path.</p>
+
+      <p>On Ubuntu 26.04 paste this whole block inside the copy. It creates a sensitive temporary comparison copy on the guest. Keep it protected. This does not replace an independent backup. If a command fails, stop and investigate before retrying. Leave networking and services off.</p>
+
+      <pre><code>sudo -u books bash &lt;&lt;&#x27;BOOKS_DR&#x27;
+set -e
+umask 077
+work=$(mktemp -d /var/tmp/books-dr-XXXXXXXX)
+books() { /usr/bin/python3.14 -IBS /opt/books/server.py &quot;$@&quot;; }
+books freeze
+books backup &quot;$work/recovery&quot;
+books verify-backup &quot;$work/recovery&quot;
+books return-service &quot;$work/recovery&quot;
+books status
+BOOKS_DR</code></pre>
+
+      <p>Check verified is true and the copy_sha256 values agree. Look for reopened and sessions_invalidated. Zero is possible when no sessions were stored. Confirm maintenance is open, ledger is match, identity matches the original and may_start is true. Reopening the book does not start the stopped web service.</p>
+
+      <p>8. For a drill, record the results and shut down the copy. For a real cutover, first stop the original and prevent automatic restart. Start the restored service with only a controlled test path. Verify HTTPS, fresh owner login, rejection of an old session and document access. Only then restore approved traffic and start the reminder timer on this guest alone. Record who approved the switch, when and which networks remain blocked.</p>
+
+      <p>If you entered the drill copy with pct enter, exit to the node shell first. Replace NEW_ID again. Check for stopped and keep the copy disconnected.</p>
+
+      <pre><code>exit
+pct shutdown NEW_ID
+pct status NEW_ID</code></pre>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+  <article id="upgrade" tabindex="-1" aria-labelledby="upgrade-heading">
+    <small>Administrator manual</small>
+    <h2 id="upgrade-heading">Upgrade · Change releases and roll back</h2>
+
+      <p>Record the current commit, interpreter, package versions, service configuration and installed release manifest (`cat /opt/books/release.json`). For a schema change, confirm the candidate supports the recorded migration head. The preview lists no supported conversion sources. A matching schema needs no conversion. Run each server.py command as the books service account using the interpreter in the installed unit. On Ubuntu 26.04 replace server.py below with `sudo -u books /usr/bin/python3.14 -I -B -S /opt/books/server.py`. On Ubuntu 24.04 use python3.12 instead.</p>
+
+      <p>1. Freeze the book and confirm the hold survives a restart. Requests are refused with the maintenance page, and timers and reminder scans stop.</p>
+
+      <pre><code>server.py freeze
+server.py status</code></pre>
+
+      <p>2. Take a verified recovery copy while the book is frozen, into a new private directory outside `/var/lib/books`, then verify it. It carries the book, its signing key and documents, the settings part, the installation record where the book has one, and the release manifest of the release taking the copy, and refuses a truncated or unexplained document rather than a quiet partial copy.</p>
+
+      <pre><code>umask 077
+server.py backup /var/lib/books-staging/$(date +%Y%m%d-%H%M%S)
+server.py verify-backup &lt;that directory&gt;</code></pre>
+
+      <p>3. Install the candidate release files and preflight them against the frozen book. It reports the recorded migration head and whether a conversion is required. It writes nothing and never migrates.</p>
+
+      <pre><code>server.py preflight</code></pre>
+
+      <p>4. Run the one-shot migration job against the verified copy. Without a digest it rehearses on a private clone and reports an approval digest; run it again with that digest to authorize the conversion. A book whose migration set already matches needs no conversion and nothing is run. The job converts once, validates against the copy, and leaves the book held.</p>
+
+      <pre><code>server.py migrate-job &lt;verified recovery copy&gt;
+server.py migrate-job &lt;verified recovery copy&gt; &lt;approval digest&gt;</code></pre>
+
+      <p>5. Return the book to service only through the comparison. It reopens the book exactly once and invalidates pre-change sessions, so stale forms cannot post. A second run finds no hold and refuses.</p>
+
+      <pre><code>server.py return-service &lt;verified recovery copy&gt;</code></pre>
+
+      <p>6. If a check fails, or a conversion is refused, keep the freeze and rehearse the clean rollback drill. Stage the verified copy into a new target directory. Install the matching prior release but keep it pointed at the original held source, and run `return-restored` from that prior release with the staged target as its argument. Only after the return succeeds switch the settings, installation record and state to the staged target, then route traffic — never before. Books never switches the installation itself, nothing of the live book is overwritten, and the old release is never pointed at the verified copy or used to serve it. Serve the restored book at the **original absolute runtime path**: put the staged target&#x27;s book directory where the book was served before (for example `/var/lib/books`) and point the settings, installation record and state there. Several document records carry absolute locators under that path, so serving the target somewhere else leaves stored invoices and receipts unreadable. Keep the retired original where it is, preserved separately: nothing is moved into it or overwritten.</p>
+
+      <pre><code>server.py restore &lt;verified recovery copy&gt; &lt;new target directory&gt;
+server.py return-restored &lt;verified recovery copy&gt; &lt;staged target&gt;</code></pre>
+
+      <p>   A staged target keeps its own hold until the matching release returns it. A book installed before this maintenance workflow has no installation anchor, and `restore` stages rollback targets only for books that carry one: for such a book `restore` refuses and names the missing anchor, and the drill stops. Keep the freeze, preserve the frozen book and the verified copy untouched, and switch nothing — there is no manual bypass that points an old release at the verified copy or serves it. A pre-M12 book requires a separately tested restore into clean isolated storage, not this drill.</p>
+
+      <p>7. Once a rollback target is returned, the original book&#x27;s release is retired and names that target. No command reopens the retired book or stages a second target. Its data and recorded job stay intact for inspection. Before routing traffic, verify document reads from the restored book at that path: open a recent issued invoice PDF and a stored receipt, and repeat the document-hash check the Restore section describes. A page that loads while its documents do not is a failed restore.</p>
+
+      <p>8. If writes have resumed after a return to service, both restores refuse: preserve the current book and the verified copy, and reconcile with the owner before switching. Retain the evidence of the failed attempt.</p>
+
+      <p>Schedule the actual change in a quiet window. `server.py migrate` is inventory only and never applies a migration. Run `python scripts/check_reminder_recovery.py` in a development checkout for the synthetic reminder upgrade probe, and repeat the restore, document-hash, sign-in and balance checks the Restore section describes before routing traffic.</p>
+
+    <a href="#contents">↑ Search and contents</a>
+  </article>
+
+</div>
+<script>
+(() => {
+  const field = document.getElementById('find-topic');
+  const status = document.getElementById('matches');
+  const topics = document.getElementById('topics');
+  const entries = Array.from(topics.children, item => {
+    const link = item.querySelector('a');
+    const article = document.getElementById(link.hash.slice(1));
+    return {item, title: link.textContent.toLowerCase(), text: article.textContent.toLowerCase()};
+  });
+  function search() {
+    const phrase = field.value.toLowerCase().trim().replace(/[^a-z0-9]+/g, ' ').trim();
+    const terms = phrase.split(' ');
+    const matches = entries.filter(entry => terms.every(term => entry.text.includes(term)));
+    function score(entry) {
+      if (!phrase) return 0;
+      return Number(entry.title.includes(phrase)) * 10 + Number(entry.text.includes(phrase)) * 4
+        + terms.filter(word => entry.title.includes(word)).length;
+    }
+    matches.sort((a, b) => score(b) - score(a));
+    topics.replaceChildren(...matches.map(entry => entry.item));
+    status.textContent = matches.length
+      ? matches.length + (matches.length === 1 ? ' topic' : ' topics') + (phrase ? ' · Clear search to browse all' : '')
+      : 'No matches. Try fewer words or clear search to browse all topics.';
+  }
+  document.getElementById('find-controls').hidden = false;
+  field.addEventListener('input', search);
+  search();
+})();
+</script>
+</main></html>

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load money tz %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<h1>Reports</h1>
+<p class="muted">Choose the dates you want to check, then open a report. Viewing a report leaves your books unchanged.</p>
+
+{% include "core/_report_shell.html" %}
+
+<h2>More reports and checks</h2>
+<p class="muted">Every link below opens with the scope shown above; your dates follow you when you open a report or account.</p>
+<div class="grid">
+  <div class="card">
+    <p style="margin-top:0;"><a href="{% url 'report_financial_position' %}?{{ report_query }}"><strong>Financial position</strong></a></p>
+    <p class="muted" style="margin-bottom:0;">Business assets, card liabilities, client credits and owner equity as of the scope end, balancing from journal lines. Personal balances are excluded.</p>
+  </div>
+  <div class="card">
+    <p style="margin-top:0;"><a href="{% url 'report_cash_movement' %}?{{ report_query }}"><strong>Cash movement</strong></a></p>
+    <p class="muted" style="margin-bottom:0;">Beginning and ending balances of the tracked business cash accounts, with movement split into operating flows, owner flows, transfers and card settlement.</p>
+  </div>
+  <div class="card">
+    <p style="margin-top:0;"><a href="{% url 'report_clients' %}?{{ report_query }}"><strong>Client income detail</strong></a></p>
+    <p class="muted" style="margin-bottom:0;">Cash-basis receipts attributed to each client, with the billed-but-unpaid receivables view shown beside it and never merged into it.</p>
+  </div>
+  <div class="card">
+    <p style="margin-top:0;"><a href="{% url 'report_reimbursements' %}?{{ report_query }}"><strong>Reimbursements</strong></a></p>
+    <p class="muted" style="margin-bottom:0;">Reimbursable purchases and mileage in the window: billed or unbilled, each purchase's derived recovery state, and the receipt checklist.</p>
+  </div>
+  <div class="card">
+    <p style="margin-top:0;"><a href="{% url 'report_close_exceptions' %}?{{ report_query }}"><strong>Close exceptions</strong></a></p>
+    <p class="muted" style="margin-bottom:0;">Exactly the blockers and disclosed follow-ups a month signoff revalidates, plus each month's derived review state.</p>
+  </div>
+  <div class="card">
+    <p style="margin-top:0;"><a href="{% url 'report_preparer_packet' %}?{{ report_query }}"><strong>Preparer packet</strong></a></p>
+    <p class="muted" style="margin-bottom:0;">One inspectable packet assembled from these same derived views: result, owner flows, reconciliation state, category detail and every unresolved item.</p>
+  </div>
+  <div class="card">
+    <p style="margin-top:0;"><a href="{% url 'month_review_index' %}?{{ report_query }}"><strong>Month reviews</strong></a></p>
+    <p class="muted" style="margin-bottom:0;">Each month's review state and your Mark month reviewed decision — immutable successive revisions, with Needs Recheck derived from later changes.</p>
+  </div>
+</div>
+<p class="muted">The <a href="{% url 'report_trial_balance' %}?{{ report_query }}">trial balance</a> is the check the other reports are verified against. Its account rows open each account's transactions below.</p>
+
+<h2>Accounts in the chart</h2>
+<p class="muted">Open any account to see its transactions (general ledger): the carried-in balance, every
+posted line with a running balance, and each line's entry, source and correction links.</p>
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Code</th><th>Account</th><th>Category</th><th>Posted lines</th><th></th></tr></thead>
+  <tbody>
+    {% for a in report_accounts %}
+    <tr>
+      <td>{{ a.code }}</td>
+      <td>{{ a.label }}</td>
+      <td>{{ a.category }}</td>
+      <td>{{ a.line_count }}</td>
+      <td>{% if a.line_count %}<a href="{% url 'report_account_detail' a.code %}?{{ report_query }}">Transactions</a>{% else %}<span class="muted">no posted activity yet</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<p class="muted">These views (client detail, receivables aging, reimbursements, close exceptions, preparer
+packet, month reviews) read the same books; nothing is stored twice. An invoice that is issued but unpaid is
+money a client still owes. It appears in those views, never as cash-basis income. The portable book export
+lives under More &rarr; Export.</p>
+{% endblock %}

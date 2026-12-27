@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Record a vendor refund{% endblock %}
+{% block content %}
+<h1>Vendor refund for expense {{ capture.pk }}</h1>
+
+<div class="card">
+  <h2 style="margin-top:0;">The purchase this refund offsets — its own facts never change</h2>
+  <p>
+    <strong>Date:</strong> {{ capture.capture_date|date:"Y-m-d" }}<br>
+    <strong>Vendor:</strong> {{ capture.vendor|default:"—" }}<br>
+    <strong>Description:</strong> {{ capture.description|default:"—" }}<br>
+    <strong>Amount:</strong> ${{ capture.amount_cents|cents }} {{ capture.currency }}<br>
+    <strong>Use:</strong> {{ review.get_classification_display }}<br>
+    <strong>Business part:</strong> ${{ review.business_cents|cents }} ·
+    <strong>Personal part:</strong> ${{ review.personal_cents|cents }}<br>
+    <strong>Paid from:</strong> {{ review.funding_account.name }} ({{ review.get_funding_ownership_display }} funds)<br>
+    <strong>Expense category:</strong> {{ review.expense_ledger.label|default:"none — no business part" }}
+  </p>
+  <p class="muted">Capture ID {{ capture.pk }} · reviewed decision event {{ review.event_key }}. A refund is a
+    separate dated event: it never edits this purchase, its posting or its evidence.</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0;">What is still unrefunded</h2>
+  {% if capacity.basis is not review %}
+  <p class="muted">Measured against the current recorded facts of this expense, which include its latest auditable
+    correction (decision {{ capacity.basis.pk }}), not the original reviewed numbers alone.</p>
+  {% endif %}
+  <table>
+    <thead><tr><th></th><th>Recorded</th><th>Already refunded</th><th>Still unrefunded</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>Total</td>
+        <td>${{ capacity.amount_cents|cents }}</td>
+        <td>${{ capacity.refunded_cents.0|cents }}</td>
+        <td><strong>${{ capacity.remaining.0|cents }}</strong></td>
+      </tr>
+      <tr>
+        <td>Business part</td>
+        <td>${{ capacity.business_cents|cents }}</td>
+        <td>${{ capacity.refunded_cents.1|cents }}</td>
+        <td><strong>${{ capacity.remaining.1|cents }}</strong></td>
+      </tr>
+      <tr>
+        <td>Personal part</td>
+        <td>${{ capacity.personal_cents|cents }}</td>
+        <td>${{ capacity.refunded_cents.2|cents }}</td>
+        <td><strong>${{ capacity.remaining.2|cents }}</strong></td>
+      </tr>
+    </tbody>
+  </table>
+  {% if refunds %}
+  <table>
+    <thead><tr><th>Received</th><th>Amount</th><th>Business</th><th>Personal</th><th>Credited to</th><th>Journal</th></tr></thead>
+    <tbody>
+      {% for refund in refunds %}
+      <tr>
+        <td>{{ refund.received_on|date:"Y-m-d" }}</td>
+        <td>${{ refund.amount_cents|cents }} {{ refund.currency }}</td>
+        <td>${{ refund.business_cents|cents }}</td>
+        <td>${{ refund.personal_cents|cents }}</td>
+        <td>{{ refund.destination_account.name }}</td>
+        <td>
+          {% if refund.posting_record.entry_id %}
+          <a href="{% url 'journal_entry' refund.posting_record.entry_id %}">Entry {{ refund.posting_record.entry_id }}</a>
+          {% else %}
+          no-post decision
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">Recorded refunds are immutable. A refund is corrected through its own auditable correction, never by
+    editing this row.</p>
+  {% else %}
+  <p class="muted">No refund has been recorded against this purchase yet.</p>
+  {% endif %}
+</div>
+
+{% if preview_digest %}
+<div class="card">
+  <h2 style="margin-top:0;">Exactly what confirming this refund would record</h2>
+  <p>
+    <strong>Received:</strong> {{ preview_received_on|date:"Y-m-d" }}<br>
+    <strong>Amount:</strong> ${{ preview_amount_cents|cents }} {{ review.currency }}<br>
+    <strong>Business part:</strong> ${{ preview_business_cents|cents }} ·
+    <strong>Personal part:</strong> ${{ preview_personal_cents|cents }}<br>
+    <strong>Credited to:</strong> {{ preview_destination.name }} ({{ preview_destination.get_ownership_display }} funds)<br>
+    <strong>Still unrefunded afterwards:</strong> ${{ preview_remaining_cents.0|cents }} total,
+    ${{ preview_remaining_cents.1|cents }} business, ${{ preview_remaining_cents.2|cents }} personal
+  </p>
+
+  {% if preview_no_post %}
+    <p class="muted">This refund carries no business journal movement at all: the purchase it offsets is personal use
+      of personal funds, so it stands as the explicit no-post decision and nothing enters the journal.</p>
+  {% else %}
+  <table>
+    <thead><tr><th>Ledger account</th><th>Direction</th><th>Amount</th><th>Memo</th></tr></thead>
+    <tbody>
+      {% for line in preview_lines %}
+      <tr>
+        <td>{{ line.label }}</td>
+        <td>{{ line.direction }}</td>
+        <td>${{ line.amount_cents|cents }} {{ line.currency }}</td>
+        <td>{{ line.memo }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="help">
+    The card liability (or the bank balance) that the charge created is reduced, and the expense it recorded is
+    credited back. Personal money the vendor returns is offset against the owner's funding, never business income.
+  </p>
+  {% endif %}
+
+  {% if preview_billing_review_required %}
+  <p class="warning">This refund touches client billing that already exists on this purchase. Confirming records the
+    refund and marks the affected recoverable for explicit review; issued invoices, their PDFs and receivables history
+    are never changed by a vendor refund.</p>
+  {% endif %}
+
+  <p class="muted">Nothing on this page has been recorded yet. Confirming posts exactly these lines once, under event
+    <code>evt-expense-refund-{{ preview_request_id }}</code> revision 1.</p>
+</div>
+
+{% if reconciliation_rows %}
+<div class="card">
+  <h2 style="margin-top:0;">Statement reconciliations this refund touches</h2>
+  <table>
+    <thead><tr><th>Account</th><th>Period</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for row in reconciliation_rows %}
+      <tr>
+        <td>{{ row.account }}</td>
+        <td>{{ row.period_start|date:"Y-m-d" }} to {{ row.period_end|date:"Y-m-d" }}</td>
+        <td>{{ row.status }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">Confirming moves a reconciled checkpoint to Needs Recheck and keeps its prior review. A formally
+    locked checkpoint blocks the confirmation instead, and nothing is posted.</p>
+</div>
+{% endif %}
+{% endif %}
+
+<h2>{% if preview_digest %}Confirm this preview, or change a value and preview again{% else %}Tell me what the vendor credited{% endif %}</h2>
+<form method="post">
+  {% csrf_token %}
+  {{ form.as_p }}
+  {% if preview_digest %}
+  <input type="hidden" name="preview_digest" value="{{ preview_digest }}">
+  <input type="hidden" name="request_id" value="{{ preview_request_id }}">
+  {% endif %}
+  <div class="row">
+    <button class="btn" type="submit" name="action" value="preview">Preview exactly what this would record</button>
+    {% if preview_digest %}
+    <button class="btn caution-action" type="submit" name="action" value="confirm">Confirm and record this refund once</button>
+    {% endif %}
+    <a class="btn secondary" href="{% url 'expense_capture_detail' capture.pk %}">Back to the capture</a>
+  </div>
+  <p class="help">
+    The purchase's date, vendor and amount are never typed here: a refund always stands on the reviewed expense
+    exactly as it is recorded, and the refund's own identity comes from this preview, not from anything typed.
+    {% if preview_digest %}
+    Confirming records the preview above exactly once. If any value here, or any recorded fact behind the preview —
+    another refund, a correction, a lock, a reconciliation — changed since that preview was issued, the confirmation
+    is refused, nothing is recorded, and you preview again.
+    {% endif %}
+  </p>
+</form>
+
+<div class="row">
+  <a class="btn secondary" href="{% url 'expense_capture_detail' capture.pk %}">Capture details and receipt</a>
+  <a class="btn secondary" href="{% url 'expense_capture_list' %}">Back to expenses</a>
+</div>
+{% endblock %}

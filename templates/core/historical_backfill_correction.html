@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Correct a backfilled source — {{ account.name }}{% endblock %}
+{% block content %}
+<h1>Correct one backfilled source — {{ account.name }}</h1>
+
+{% if refusals %}
+<div class="card">
+  <h2 style="margin-top:0;">This correction was refused before anything was recorded</h2>
+  <ul class="errorlist">
+    {% for error in refusals %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+  <p class="muted">Nothing was corrected, posted or bridged. Fix the details and preview again.</p>
+</div>
+{% endif %}
+
+{% if blocked or missing %}
+<div class="card">
+  <h2 style="margin-top:0;">Why this correction is not ready</h2>
+  <ul>
+    {% for fact in blocked %}<li>{{ fact.plain }}<div class="muted">{{ fact.text }}</div></li>{% endfor %}
+    {% for fact in missing %}<li>{{ fact.plain }}<div class="muted">{{ fact.text }}</div></li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2 style="margin-top:0;">This source as it stands now</h2>
+  <p><strong>{{ item.client_name|default:"source receipt" }}</strong> — original receipt
+     <strong>${{ item.recorded_amount_cents|cents }} {{ account.currency }}</strong> on
+     {{ item.economic_date|date:"Y-m-d" }}, reviewed in batch <code>{{ item.batch_key }}</code>.</p>
+  <p>What that batch reviewed: ${{ item.batch_amount_cents|cents }}.
+     What stands now: <strong>${{ item.current_amount_cents|cents }} {{ account.currency }}</strong>
+     (posting revision {{ item.revision|default:"—" }}, journal entry
+     {{ item.entry_id|default:"—" }}, event <code>{{ item.event_key }}</code>).</p>
+  <table>
+    <thead><tr><th>Component that stands now</th><th>Amount</th></tr></thead>
+    <tbody>
+      {% for comp in item.components %}
+      <tr><td>{{ comp.label }}</td><td>{{ comp.text }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">Evidence that stands: <strong>{{ item.current_evidence.reference|default:"—" }}</strong>
+  <span class="muted">{{ item.current_evidence.evidence_note }}</span></p>
+  {% if checkpoint %}
+  <p class="muted">The verified anchor this correction must keep balanced: statement closing
+  {{ checkpoint.closing_date|date:"Y-m-d" }} at
+  ${{ checkpoint.closing_balance_cents|cents }} {{ account.currency }}. You never type the anchor date,
+  the anchor balance or any journal line: the ledger derives them.</p>
+  {% endif %}
+</div>
+
+{% if item.corrections %}
+<div class="card">
+  <h2 style="margin-top:0;">Corrections already recorded against this source</h2>
+  {% for correction in item.corrections %}
+  <p style="margin:0 0 6px;"><strong>{{ correction.previous_amount_cents|cents }} →
+    {{ correction.amount_cents|cents }}</strong>
+    <span class="badge">revision {{ correction.previous_revision }} → {{ correction.revision }}</span>
+    <span class="muted">{{ correction.reviewed_on|date:"Y-m-d" }} by {{ correction.reviewer }} —
+      {{ correction.reason }}</span></p>
+  {% endfor %}
+  <p class="muted">The original receipt and its accepted review are still there exactly as reviewed, and
+  every correction above is its own durable record.</p>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2 style="margin-top:0;">State the corrected source facts</h2>
+  <p class="muted">Type what the evidence actually shows. The corrected components must add up to the
+  corrected amount exactly, and a corrected amount is never recorded without naming the bank evidence line
+  it was reviewed against. A blank component is an unresolved fact — nothing is guessed for you.</p>
+
+  <form method="post">
+    {% csrf_token %}
+    <label>{{ form.amount.label }}
+      <input type="text" name="amount" value="{{ form.amount.value|default:'' }}">
+      <div class="help">{{ form.amount.help_text }}</div>
+      {% if form.amount.errors %}<div class="field-errors">{{ form.amount.errors|striptags }}</div>{% endif %}
+    </label>
+
+    <div class="grid">
+      {% for field in component_form_fields %}
+      <div>
+        <label>{{ field.label }}</label>
+        <input type="text" name="{{ field.name }}" value="{{ field.value|default:'' }}">
+        <div class="help">{{ field.help_text }}</div>
+        {% if field.errors %}<div class="field-errors">{{ field.errors|striptags }}</div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+
+    <label>{{ form.evidence_reference.label }}
+      <input type="text" name="evidence_reference" value="{{ form.evidence_reference.value|default:'' }}">
+      <div class="help">{{ form.evidence_reference.help_text }}</div>
+      {% if form.evidence_reference.errors %}<div class="field-errors">{{ form.evidence_reference.errors|striptags }}</div>{% endif %}
+    </label>
+
+    <label>{{ form.evidence_note.label }}
+      <textarea name="evidence_note" rows="2">{{ form.evidence_note.value|default:'' }}</textarea>
+      <div class="help">{{ form.evidence_note.help_text }}</div>
+      {% if form.evidence_note.errors %}<div class="field-errors">{{ form.evidence_note.errors|striptags }}</div>{% endif %}
+    </label>
+
+    <label>{{ form.reason.label }}
+      <input type="text" name="reason" value="{{ form.reason.value|default:'' }}">
+      <div class="help">{{ form.reason.help_text }}</div>
+      {% if form.reason.errors %}<div class="field-errors">{{ form.reason.errors|striptags }}</div>{% endif %}
+    </label>
+
+    <div class="row">
+      <button class="btn" type="submit">Preview this correction — nothing is recorded yet</button>
+      <a class="btn secondary" href="{% url 'historical_backfill_history' account.pk %}">Cancel — go back</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

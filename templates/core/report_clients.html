@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% load money tz %}
+{% block title %}Client income detail{% endblock %}
+{% block content %}
+<h1>Client income detail</h1>
+<p class="muted">Cash-basis income attributed to each client through the source links its posted receipts
+record. Billed-but-unpaid amounts are shown beside it as the operational receivables view — an issued
+invoice is never cash-basis revenue until money is received.</p>
+
+{% include "core/_report_shell.html" %}
+
+<h2>Cash-basis income by client</h2>
+{% if report.clients %}
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Client</th><th>Income</th><th>By account</th><th>Receipts</th><th>Entries</th></tr></thead>
+  <tbody>
+    {% for c in report.clients %}
+    <tr>
+      <td>{{ c.client }}</td>
+      <td>${{ c.income_cents|cents }}</td>
+      <td>
+        {% for code, row in c.by_code.items %}
+        <a href="{% url 'report_account_detail' row.code %}?{{ report_query }}">{{ row.code }} {{ row.label }}: ${{ row.net_cents|cents }}</a>{% if not forloop.last %}, {% endif %}
+        {% endfor %}
+      </td>
+      <td>{% for receipt_id in c.receipt_ids %}<a href="{% url 'payment_list' %}">receipt #{{ receipt_id }}</a> {% endfor %}</td>
+      <td>{% for entry_id in c.entry_ids %}<a href="{% url 'journal_entry' entry_id %}">#{{ entry_id }}</a> {% endfor %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">No client-attributed cash-basis income was posted in this window.</p>
+{% endif %}
+
+{% if report.unattributed %}
+<h2>Income with no client-bearing source reference</h2>
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Why unattributed</th><th>Amount</th><th>Entries</th></tr></thead>
+  <tbody>
+    {% for u in report.unattributed %}
+    <tr>
+      <td>The posting's recorded references name no client payment (or the named receipt no longer exists)</td>
+      <td>${{ u.income_cents|cents }}</td>
+      <td>{% for entry_id in u.entry_ids %}<a href="{% url 'journal_entry' entry_id %}">#{{ entry_id }}</a> {% endfor %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted">Unattributed income is reported as such — it is never guessed onto a client.</p>
+{% endif %}
+
+<p class="muted">Total cash-basis income in this window: <strong>${{ report.income_total_cents|cents }}</strong>.</p>
+
+<h2>Billed but unpaid (operational receivables — not revenue)</h2>
+{% if report.receivables_disclosures %}
+<div class="caution">
+  Some historical receivable facts could not be placed on this date.
+  See the <a href="{% url 'report_receivables_aging' %}?{{ report_query }}">aging report</a>
+  for the affected records and reasons.
+</div>
+{% endif %}
+{% if report.billed_open %}
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Client</th><th>Open invoices</th><th>Outstanding</th><th>Of which overdue</th></tr></thead>
+  <tbody>
+    {% for c in report.billed_open %}
+    <tr>
+      <td>{{ c.client }}</td>
+      <td>{{ c.invoice_count }}</td>
+      <td>${{ c.balance_cents|cents }}</td>
+      <td>{% if c.overdue_cents %}${{ c.overdue_cents|cents }}{% else %}<span class="muted">none</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted">Total billed-but-unpaid: <strong>${{ report.billed_open_total_cents|cents }}</strong>.
+See the <a href="{% url 'report_receivables_aging' %}?{{ report_query }}">receivables aging</a> page for the
+invoice-level view.</p>
+{% else %}
+<p class="muted">Nothing billed is unpaid as of this window's end.</p>
+{% endif %}
+
+<h2>How to read this report</h2>
+<div class="card">
+  <ul style="margin:0;padding-left:18px;">
+    {% for claim, text in report.claims.items %}
+    <li>{{ text }}</li>
+    {% endfor %}
+  </ul>
+</div>
+
+<p class="muted"><a href="{% url 'reports' %}?{{ report_query }}">Back to Reports</a> &middot;
+<a href="{% url 'receivables' %}">Receivables page</a></p>
+{% endblock %}

@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Backfill {{ account.name }}{% endblock %}
+{% block content %}
+<h1>Historical backfill — {{ account.name }}</h1>
+
+<div class="card">
+  <h2 style="margin-top:0;">The verified anchor this batch is checked against</h2>
+  {% if checkpoint %}
+  <p>Statement closing <strong>{{ checkpoint.closing_date|date:"Y-m-d" }}</strong> at
+     <strong>${{ checkpoint.closing_balance_cents|cents }} {{ account.currency }}</strong>
+     (revision {{ checkpoint.revision }}). Source: {{ checkpoint.source_ref|default:"recorded opening evidence" }}.</p>
+  <p class="muted">The anchor date and balance come from this checkpoint, never from anything you type.
+  A receipt dated on or after it belongs to the covered window and is handled by the ordinary
+  receipt review.</p>
+  {% else %}
+  <p class="caution">This account has no verified opening checkpoint, so no backfill batch can be
+  offered for it yet. Record its reviewed opening position first. Nothing here has been recorded.</p>
+  {% endif %}
+  <p class="muted"><a href="{% url 'historical_backfill_history' account.pk %}">Confirmed backfill history
+  for this account</a> — what each reviewed batch recorded, what currently stands, and how to correct one
+  against its evidence without rewriting the original receipt.</p>
+</div>
+
+{% if blocked or missing %}
+<div class="card">
+  <h2 style="margin-top:0;">Why this batch is not ready</h2>
+  <ul>
+    {% for fact in blocked %}<li>{{ fact.plain }}<div class="muted">{{ fact.text }}</div></li>{% endfor %}
+    {% for fact in missing %}<li>{{ fact.plain }}<div class="muted">{{ fact.text }}</div></li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if refusals %}
+<div class="card">
+  <h2 style="margin-top:0;">Your selection was refused before anything was recorded</h2>
+  <ul class="errorlist">
+    {% for error in refusals %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+  <p class="muted">Nothing was posted, reviewed or bridged. Fix the details and preview again.</p>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2 style="margin-top:0;">This account's pre-anchor receipt history</h2>
+  {% if rows %}
+  <table>
+    <thead>
+      <tr><th>Receipt</th><th>Original date</th><th>Amount</th><th>State</th><th>Derived event</th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td><strong>{{ row.client_name }}</strong><div class="muted">{{ row.reference|default:"—" }}</div></td>
+        <td>{{ row.received_on|date:"Y-m-d" }}</td>
+        <td>${{ row.amount_cents|cents }} {{ row.currency }}</td>
+        <td>{{ row.label }}</td>
+        <td class="muted">{{ row.event_key }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">Already-posted and already-reviewed sources are listed here rather than hidden: a
+  backfill batch never posts an economic event twice, and selecting one of them is refused.</p>
+  {% else %}
+  <p style="margin:0;">{% if blocked %}This account's pre-anchor history is not offered for a backfill
+  batch — see the reason above.{% else %}No confirmed receipt in this account is dated before the
+  anchor. Nothing to backfill.{% endif %}</p>
+  {% endif %}
+</div>
+
+{% if field_rows %}
+<div class="card">
+  <h2 style="margin-top:0;">Select the sources for this batch and enter each one's split</h2>
+  <p class="muted">Tick the receipts that belong in this batch, then type the four amounts of each
+  ticked receipt. A blank amount is an unresolved fact — nothing is guessed or allocated for you.
+  The four amounts must add up to that receipt exactly.</p>
+
+  <form method="post">
+    {% csrf_token %}
+    {% for entry in field_rows %}
+    <div class="card" style="background:#fbfcfe;">
+      <p style="margin:0 0 6px;"><strong>{{ entry.row.client_name }}</strong> —
+        ${{ entry.row.amount_cents|cents }} {{ entry.row.currency }} on {{ entry.row.received_on|date:"Y-m-d" }}
+        <span class="badge">{{ entry.row.label }}</span></p>
+      <label>{{ entry.select.label }}
+        <input type="checkbox" name="select-{{ entry.row.payment_id }}" {% if entry.select.value %}checked{% endif %}>
+      </label>
+      {% if entry.select.errors %}<ul class="errorlist">{% for error in entry.select.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+      <div class="grid">
+        {% for field, label, explanation in entry.components %}
+        <div>
+          <label>{{ field.label }}</label>
+          <input type="text" name="{{ field.name }}" value="{{ field.value|default:'' }}">
+          <div class="help">{{ explanation }}</div>
+          {% if field.errors %}<div class="field-errors">{{ field.errors|striptags }}</div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+
+    <label>{{ form.reason.label }}
+      <input type="text" name="reason" value="{{ form.reason.value|default:'' }}">
+      <div class="help">{{ form.reason.help_text }}</div>
+    </label>
+    {% if form.reason.errors %}<ul class="errorlist">{% for error in form.reason.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+
+    <div class="row">
+      <button class="btn" type="submit">Preview this batch — nothing is recorded yet</button>
+      <a class="btn secondary" href="{% url 'historical_backfill_queue' %}">Back to the queue</a>
+    </div>
+  </form>
+</div>
+{% else %}
+<p class="muted">There is nothing selectable for this account right now: every pre-anchor receipt
+either already stands posted, already carries an accepted review, or is blocked. Nothing was
+recorded.</p>
+{% endif %}
+{% endblock %}

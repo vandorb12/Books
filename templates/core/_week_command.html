@@ -1,0 +1,7 @@
+{# M10-002 write credentials issued when this form was rendered (core/week_forms.py). #}
+{# The browser returns them unchanged; a missing or damaged set is refused with no write. #}
+{# saved_hours is signed display context for conflict comparison only — never used for saving. #}
+<input type="hidden" name="submission_id" value="{{ cmd.submission_id }}">
+<input type="hidden" name="expected_revision" value="{{ cmd.expected_revision }}">
+<input type="hidden" name="saved_hours" value="{{ cmd.saved_hours }}">
+<input type="hidden" name="form_proof" value="{{ cmd.form_proof }}">

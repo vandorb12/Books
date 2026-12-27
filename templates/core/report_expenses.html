@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% load money tz %}
+{% block title %}Expense category and vendor detail{% endblock %}
+{% block content %}
+<h1>Expense category and vendor detail</h1>
+<p class="muted">Category totals come from the same posted-line selection every ledger report reads, including
+correction chains. A vendor is named only from a recorded expense-capture reference on the posting, never guessed.</p>
+
+{% include "core/_report_shell.html" %}
+
+{% if report.categories %}
+{% for cat in report.categories %}
+<h2>{{ cat.code }} {{ cat.label }} — ${{ cat.net_cents|cents }}</h2>
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Vendor</th><th>Net</th><th>Captures</th><th>Entries</th></tr></thead>
+  <tbody>
+    {% for v in cat.vendors %}
+    <tr>
+      <td>{{ v.vendor }}</td>
+      <td>${{ v.net_cents|cents }}</td>
+      <td>{% for capture_id in v.capture_ids %}#{{ capture_id }} {% endfor %}</td>
+      <td>{% for entry_id in v.entry_ids %}<a href="{% url 'journal_entry' entry_id %}">#{{ entry_id }}</a> {% endfor %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted"><a href="{% url 'report_account_detail' cat.code %}?{{ report_query }}">Open {{ cat.code }} in the ledger</a>
+for every posted line with a running balance.</p>
+{% endfor %}
+<p class="muted">Total posted expense in this window: <strong>${{ report.expense_total_cents|cents }}</strong>
+(across {{ report.categories|length }} categor{{ report.categories|length|pluralize:"y,ies" }};
+{{ report.reviewed_capture_count }} reviewed capture{{ report.reviewed_capture_count|pluralize }} in the window).</p>
+{% else %}
+<p class="muted">No expense has been posted in this window.</p>
+{% endif %}
+
+<h2>Captures awaiting review in this window (no posted amount yet)</h2>
+{% if report.pending_captures %}
+<div class="caution">
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead><tr><th>Captured</th><th>Vendor / description</th><th>Amount</th><th>Funding account</th><th></th></tr></thead>
+  <tbody>
+    {% for c in report.pending_captures %}
+    <tr>
+      <td>{{ c.capture_date }}</td>
+      <td>{{ c.vendor }}</td>
+      <td>${{ c.amount_cents|cents }}</td>
+      <td>{{ c.funding_account|default:"(not yet chosen)" }}</td>
+      <td><a href="{% url 'expense_review' c.capture_id %}">Review</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="muted" style="margin-bottom:0;">These are close blockers with <strong>no posted total</strong>: they enter
+expense totals only after the owner's review posts them. An unreviewed capture never appears in the category
+totals above.</p>
+</div>
+{% else %}
+<p class="muted">No capture is waiting for a review decision in this window.</p>
+{% endif %}
+
+<h2>How to read this report</h2>
+<div class="card">
+  <ul style="margin:0;padding-left:18px;">
+    {% for claim, text in report.claims.items %}
+    <li>{{ text }}</li>
+    {% endfor %}
+  </ul>
+</div>
+
+<p class="muted"><a href="{% url 'reports' %}?{{ report_query }}">Back to Reports</a> &middot;
+<a href="{% url 'expense_capture_list' %}">Expense captures</a></p>
+{% endblock %}

@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Overview · Books{% endblock %}
+{% block content %}
+<h1>Overview</h1>
+<nav class="jump" aria-label="Overview sections">
+  {% for heading, items in groups %}
+    <a href="#{{ heading|lower }}">{{ heading }} <strong>{% if heading in unavailable %}?{% else %}{{ items.paginator.count }}{% endif %}</strong></a>
+  {% endfor %}
+</nav>
+{% if business and book_setup and book_setup.stage == "invited" %}
+<div class="card" aria-labelledby="setup-invite">
+  <h2 id="setup-invite">Welcome — set up your books</h2>
+  <p>Your book is paired and ready. Start the guided setup, or explore first; your choice is remembered and a resume checklist stays on this page until setup finishes.</p>
+  <div class="row">
+    <form method="post" action="{% url 'book_setup' %}">{% csrf_token %}
+      <input type="hidden" name="action" value="start">
+      <input type="hidden" name="revision" value="{{ book_setup.revision }}">
+      <button class="btn" type="submit">Set up your books</button>
+    </form>
+    <form method="post" action="{% url 'book_setup' %}">{% csrf_token %}
+      <input type="hidden" name="action" value="explore">
+      <input type="hidden" name="revision" value="{{ book_setup.revision }}">
+      <button class="btn secondary" type="submit">Explore Books first</button>
+    </form>
+  </div>
+  <p class="help">Nothing on this card changes your bookkeeping records.</p>
+</div>
+{% elif business and book_setup and book_setup.stage != "completed" %}
+<div class="card" aria-labelledby="setup-resume">
+  <h2 id="setup-resume">Guided setup — resume any time</h2>
+  <ol>
+    {% for row in book_setup_checklist %}
+    <li>{% if row.state == "saved" %}<strong>{{ row.title }}</strong> · saved{% elif row.state == "skipped" %}{{ row.title }} · skipped for now{% elif row.state == "next" %}{{ row.title }} · next{% else %}<span class="muted">{{ row.title }} · not reached yet</span>{% endif %}</li>
+    {% endfor %}
+  </ol>
+  {% if book_setup_all_saved %}<p class="muted">Every step available so far is saved. Nothing is lost if you leave; your progress is kept.</p>{% endif %}
+  <a class="btn" href="{% url 'book_setup' %}">Resume setup</a>
+  <p class="help">Leaving early keeps your place. Nothing on this card changes your bookkeeping records.</p>
+</div>
+{% elif business and not book_setup %}
+<div class="card">
+  <h2>Guided setup</h2>
+  <p class="muted">A guided setup is available whenever you want it. Starting it never changes your existing records.</p>
+  <form method="post" action="{% url 'book_setup' %}">{% csrf_token %}
+    <input type="hidden" name="action" value="start">
+    <input type="hidden" name="revision" value="0">
+    <button class="btn secondary" type="submit">Start guided setup</button>
+  </form>
+</div>
+{% endif %}
+{% if setup_starting_path == "billing_now" %}
+<div class="card" aria-labelledby="migration-reminder">
+  <h2 id="migration-reminder">Migration reminder</h2>
+  <p>You can bill new work now. Earlier records can be added at any time. Check for overlap with previously billed work before adding them.</p>
+  <a class="btn" href="{% url 'historical_backfill_queue' %}">Review earlier records</a>
+  <a class="btn secondary" href="{% url 'opening_checkpoint' %}">Opening balances</a>
+  <a class="btn secondary" href="{% url 'legacy_list' %}">Review prior invoices</a>
+</div>
+{% elif setup_starting_path == "switch" %}
+<div class="card" aria-labelledby="migration-reminder">
+  <h2 id="migration-reminder">Migration — guided review</h2>
+  <p>Review opening balances and prior invoices before bringing records over. Choosing this path imports nothing automatically.</p>
+  <a class="btn" href="{% url 'historical_backfill_queue' %}">Review earlier records</a>
+  <a class="btn secondary" href="{% url 'opening_checkpoint' %}">Opening balances</a>
+  <a class="btn secondary" href="{% url 'legacy_list' %}">Review prior invoices</a>
+</div>
+{% endif %}
+{% if setup_backup_reminder %}
+<div class="card" aria-labelledby="backup-reminder">
+  <h2 id="backup-reminder">First backup reminder</h2>
+  <p>Books has not recorded a first backup for this book. Your server operator can take one from the server console. A Books backup is a private copy of this book's records on your server — not an off-site copy, and it proves no restore.</p>
+  <a class="btn secondary" href="{% url 'help_center' %}#first">Backup guidance in the manual</a>
+</div>
+{% endif %}
+{% include "core/_overview.html" %}
+{% if holiday_setup_pending %}<div class="card"><h2>Choose your holiday calendar</h2><p>Use the included federal calendar, or choose an optional download from OPM. Nothing is fetched automatically.</p><a class="btn" href="{% url 'holiday_calendar_settings' %}">Choose holiday setup</a></div>{% endif %}
+{% if not business %}
+  <div class="card"><p>No business settings yet.</p>
+  <a class="btn" href="{% url 'business_settings' %}">Set up your business</a></div>
+{% else %}
+  <div class="card">
+    <strong>{{ business.name }}</strong>
+    <span class="muted"> · {{ business.currency }} · default {{ business.default_payment_term }} · confirmation {{ business.confirmation_weekday }} {{ business.confirmation_time }}</span>
+    <div><a href="{% url 'business_settings' %}">Edit business settings</a></div>
+  </div>
+{% endif %}
+
+<div class="grid">
+  <div class="card">
+    <h2>Clients</h2>
+    <p class="muted">{{ clients|length }} total</p>
+    <a class="more" href="{% url 'client_list' %}">Manage clients →</a>
+  </div>
+  <div class="card">
+    <h2>Services</h2>
+    <p class="muted">{{ services|length }} total</p>
+    <a class="more" href="{% url 'service_list' %}">Manage service menu →</a>
+  </div>
+  <div class="card">
+    <h2>Engagements</h2>
+    <p class="muted">{{ engagements|length }} total</p>
+    <a class="more" href="{% url 'engagement_list' %}">Manage engagements →</a>
+  </div>
+  <div class="card">
+    <h2>Expense categories</h2>
+    <p class="muted">{{ categories|length }} total</p>
+    <a class="more" href="{% url 'category_list' %}">Manage categories →</a>
+  </div>
+  <div class="card">
+    <h2>Payment sources</h2>
+    <p class="muted">{{ payment_sources|length }} total</p>
+    <a class="more" href="{% url 'payment_source_list' %}">Manage sources →</a>
+  </div>
+  <div class="card">
+    <h2>Financial accounts</h2>
+    <p class="muted">{{ accounts|length }} total</p>
+    <a class="more" href="{% url 'account_list' %}">Manage accounts →</a>
+  </div>
+  <div class="card">
+    <h2>Expenses</h2>
+    {% if "Bookkeeping" in unavailable %}<p>Check the expense list for current status.</p>
+    {% elif not expense_needs_review_count %}<p class="muted">0 in Needs Review</p>{% endif %}
+    <a class="more" href="{% url 'expense_capture_list' %}">Capture or review expenses →</a>
+  </div>
+</div>
+
+{% endblock %}

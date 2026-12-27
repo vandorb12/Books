@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}Register review — import {{ import.pk }}{% endblock %}
+{% block content %}
+<h1>Register review: {{ import.original_filename }}</h1>
+<p class="help">
+  <a href="{% url 'statement_import_detail' import.pk %}">Staged import details</a>
+  · <a href="{% url 'statement_import_list' %}">All staged imports</a>
+  · <a href="{% url 'account_register' account.pk %}">{{ account.name }} register</a>
+</p>
+
+<div class="card">
+  <table>
+    <tr><th>Account</th><td>{{ account.name }} ({{ balance_noun }})</td></tr>
+    <tr><th>Mapping version</th><td>#{{ import.profile.pk }} · fingerprint {{ import.profile.mapping_hash|slice:":12" }}…</td></tr>
+    <tr><th>Preserved bytes</th><td>{{ import.byte_length }} bytes · sha256 {{ import.file_sha256|slice:":16" }}…</td></tr>
+    <tr><th>Id namespace</th><td>{% if trusted %}{{ namespace }} (reviewed as a stable id namespace for this account){% else %}none — every external id is untrusted{% endif %}</td></tr>
+  </table>
+  <p class="help">This page explains the plan the register service already computed for this file. Reviewing writes nothing: only Confirm, below, reaches the service, and even then nothing is posted to the ledger, classified, or reconciled.</p>
+</div>
+
+{% if notice %}
+<div class="caution"><strong>{{ notice }}</strong></div>
+{% endif %}
+
+<div class="card">
+  <h2>What this file resolves to</h2>
+  <table>
+    <tr><th>Disposition</th><th>Rows</th></tr>
+    {% for row in count_rows %}
+    <tr><td>{{ row.label }}</td><td>{{ row.count }}</td></tr>
+    {% empty %}
+    <tr><td colspan="2">This file produced no rows to resolve.</td></tr>
+    {% endfor %}
+  </table>
+  <p class="help">{{ delta_note }}</p>
+  <p><strong>{{ pending_total }} row(s) stay in Needs Review</strong> unless you decide them below. A pending row is left exactly as it is: nothing is registered for it, and nothing is silently merged with a similar movement.</p>
+</div>
+
+{% if interpretation %}
+<div class="card">
+  <h2>How these exact bytes are read on {{ account.name }}</h2>
+  <p class="help">The same preserved file bytes were staged more than once for this account, each time under a different column mapping. Two mappings that both read this file disagree about what each row means, and only you can settle that. Settling records your choice and creates no movement, no provenance link and no ledger posting.</p>
+  <table>
+    <tr><th>Import</th><th>File</th><th>Mapping version</th><th>Fingerprint</th><th>Rows read</th><th>Status</th></tr>
+    {% for reading in interpretation.rows %}
+    <tr>
+      <td>#{{ reading.import_id }}{% if reading.is_current %} <span class="badge">this page</span>{% endif %}</td>
+      <td>{{ reading.filename }}</td>
+      <td>#{{ reading.profile_id }}</td>
+      <td>{{ reading.mapping_hash|slice:":12" }}…</td>
+      <td>{{ reading.valid_rows }} of {{ reading.staged_rows }}</td>
+      <td>
+        {% if not reading.effective %}
+          Not a reading of these bytes: {% if reading.file_errors %}the file did not parse{% else %}not one row could be validated{% endif %}. Kept as recorded history, never selectable, never counted as a conflict.
+        {% elif reading.is_selected %}
+          Selected reading (decision {{ interpretation.settled.pk }}){% if reading.registered_movements %} · {{ reading.registered_movements }} registered movement(s){% endif %}
+        {% elif interpretation.settled %}
+          Held rejected reading — its rows stay visible in Needs Review{% if reading.registered_movements %} · {{ reading.registered_movements }} registered movement(s){% endif %}
+        {% else %}
+          Active interpretation{% if reading.registered_movements %} · {{ reading.registered_movements }} registered movement(s){% endif %}
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  {% if interpretation.settled %}
+  <p><strong>Settled:</strong> decision {{ interpretation.settled.pk }} chose mapping {{ interpretation.settled_mapping }}… (version {{ interpretation.settled.profile_id }}), by {{ interpretation.settled.actor }} on {{ interpretation.settled.created_at|date:"Y-m-d H:i" }}: “{{ interpretation.settled.reason }}”</p>
+  <p class="help">That decision is append-only: this page cannot edit or delete it. Reading these bytes another way is correction work, and the recorded choice stands until a correction restates it.</p>
+  {% endif %}
+
+  {% if interpretation.can_choose %}
+  <form method="post" action="{% url 'statement_register_review' import.pk %}{% if page_obj.has_other_pages %}?page={{ page_obj.number }}{% endif %}">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="select_interpretation">
+    <input type="hidden" name="preview_token" value="{{ preview_token }}">
+    <input type="hidden" name="chosen_profile" value="{{ import.profile.pk }}">
+    <input type="hidden" name="namespace" value="{{ namespace }}">
+    {% if trusted %}<input type="hidden" name="namespace_ack" value="1">{% endif %}
+    <label for="interpretation_reason">Why does mapping version {{ import.profile.pk }} read these bytes? (required, recorded on the decision)</label>
+    <input type="text" id="interpretation_reason" name="interpretation_reason" maxlength="400" placeholder="for example: this mapping puts the refund in the refund column; the other one reads it as a purchase">
+    <p class="row"><button class="btn" type="submit">Use this mapping for these exact bytes</button></p>
+    <p class="help">This records one decision bound to the plan shown above (preview {{ preview.signature|slice:":12" }}…). It registers nothing: no movement, no provenance link, no posting. The other mapping's rows stay visible in Needs Review as the rejected reading, and if the register has moved since you read this plan, the choice is refused as stale.</p>
+  </form>
+  {% elif interpretation.settled %}
+  <p class="help">These bytes already have a settled reading, so this page offers no mapping choice: a different reading needs a correction, not a second choice.</p>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Read the plan under an id namespace (reads only)</h2>
+  <p class="help">If your bank statements carry a stable transaction id, you can have the register use it — but only after you say that namespace is a stable id namespace for this account. Without that acknowledgment nothing changes, and a repeated id is never trusted. A namespace you type here is remembered for the Confirm below, so the plan you confirm is the plan you read.</p>
+  <form method="get" action="{% url 'statement_register_review' import.pk %}">
+    <label for="namespace">External id namespace (optional)</label>
+    <input type="text" id="namespace" name="namespace" value="{{ typed_namespace }}" maxlength="64" placeholder="for example: stripe-payment-id">
+    <label><input type="checkbox" name="namespace_ack" value="1"{% if acknowledged %} checked{% endif %}> I acknowledge that this namespace names a verified or owner-asserted stable transaction id for {{ account.name }}.</label>
+    <p class="row"><button class="btn secondary" type="submit">Re-read the plan with this namespace (reads only)</button></p>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Rows ({{ total_decisions }} total{% if page_obj.has_other_pages %}, page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}{% endif %})</h2>
+  <p class="help">Every row of this file is decided by one Confirm, not only the rows on this page — page through the file first, fill in your decisions, then confirm once. Confirming applies the whole reviewed plan.</p>
+  <form method="post" action="{% url 'statement_register_review' import.pk %}{% if page_obj.has_other_pages %}?page={{ page_obj.number }}{% endif %}">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="confirm">
+    <input type="hidden" name="preview_token" value="{{ preview_token }}">
+    <input type="hidden" name="namespace" value="{{ namespace }}">
+    {% if trusted %}<input type="hidden" name="namespace_ack" value="1">{% endif %}
+
+    {% for row in rows %}
+    <h3>Row {{ row.ordinal }} — {{ row.disposition_label }}{% if row.reason_code %} <span class="badge">{{ row.reason_code }}</span>{% endif %}</h3>
+    <table>
+      <tr>
+        <th>Date</th><td>{{ row.date|default:"—" }}</td>
+        <th>Amount</th><td>{% if row.amount is not None %}${{ row.amount }}{% else %}—{% endif %}</td>
+      </tr>
+      <tr><th>Description</th><td>{{ row.description|default:"—" }}</td></tr>
+      <tr><th>External id</th><td>{{ row.external_id|default:"—" }}{% if row.external_id %}{% if row.id_trusted %} <span class="badge">trusted namespace</span>{% else %} <span class="badge">untrusted</span>{% endif %}{% endif %}</td></tr>
+      <tr><th>Why</th><td>{{ row.reason }}</td></tr>
+      {% if row.row_errors %}
+      <tr><th>Row errors</th><td><ul>{% for err in row.row_errors %}<li>{{ err }}</li>{% endfor %}</ul></td></tr>
+      {% endif %}
+      {% if row.candidates %}
+      <tr>
+        <th>Existing movements this row was compared against</th>
+        <td>
+          <table>
+            <tr><th>Movement</th><th>Date</th><th>Amount</th><th>Description</th><th>External id</th><th>Source rows</th><th>Came from</th></tr>
+            {% for candidate in row.candidates %}
+            <tr>
+              {% if candidate.not_this_account %}
+              <td colspan="7">movement {{ candidate.movement_id }} is not a movement of {{ account.name }}, so it cannot be chosen as a duplicate.</td>
+              {% else %}
+              <td>#{{ candidate.movement_id }}</td>
+              <td>{{ candidate.statement_date }}</td>
+              <td>${{ candidate.amount }}</td>
+              <td>{{ candidate.description|default:"—" }}</td>
+              <td>{{ candidate.external_id|default:"—" }}</td>
+              <td>{{ candidate.source_count }}</td>
+              <td>import {{ candidate.origin_import_id }} ({{ candidate.origin_filename }}), row {{ candidate.origin_ordinal }}</td>
+              {% endif %}
+            </tr>
+            {% endfor %}
+          </table>
+        </td>
+      </tr>
+      {% endif %}
+    </table>
+
+    {% if row.accepts_resolution %}
+    <p class="help">Your decision for this row:</p>
+    <p>
+      <label><input type="radio" name="action_{{ row.decision_id }}" value="leave_pending"{% if row.submitted_action != "link_duplicate" and row.submitted_action != "confirm_distinct" %} checked{% endif %}> Leave pending — nothing is registered for it.</label>
+      <label><input type="radio" name="action_{{ row.decision_id }}" value="link_duplicate"{% if row.submitted_action == "link_duplicate" %} checked{% endif %}> Link as a duplicate of one listed movement — it adds provenance to that movement instead of a second one.</label>
+      <select name="movement_{{ row.decision_id }}">
+        <option value="">Choose a movement…</option>
+        {% for candidate in row.candidates %}
+        {% if not candidate.not_this_account %}
+        <option value="{{ candidate.movement_id }}"{% if row.submitted_movement == candidate.movement_id|stringformat:"s" %} selected{% endif %}>#{{ candidate.movement_id }} · {{ candidate.statement_date }} · ${{ candidate.amount }} · {{ candidate.description|default:"no description" }}</option>
+        {% endif %}
+        {% endfor %}
+      </select>
+      <label><input type="radio" name="action_{{ row.decision_id }}" value="confirm_distinct"{% if row.submitted_action == "confirm_distinct" %} checked{% endif %}> Confirm as a distinct purchase — this row becomes its own movement.</label>
+    </p>
+    <label for="reason_{{ row.decision_id }}">Your reason (required for a duplicate or a distinct decision, recorded on the receipt)</label>
+    <input type="text" id="reason_{{ row.decision_id }}" name="reason_{{ row.decision_id }}" value="{{ row.submitted_reason }}" maxlength="400" placeholder="for example: the statement lists this fee twice; only one was charged">
+    {% else %}
+    <p class="help">No decision is offered for this row. {% if row.creates_movement %}It is registered as its own movement when you confirm.{% else %}It is left untouched, exactly as the preview explains above.{% endif %}</p>
+    {% endif %}
+    <hr>
+    {% empty %}
+    <p class="help">This file produced no rows to decide.</p>
+    {% endfor %}
+
+    <p class="row">
+      <button class="btn" type="submit">Confirm these decisions for the whole file</button>
+      <a class="btn secondary" href="{% url 'statement_register_review' import.pk %}{{ query_suffix }}">Re-read the plan (reads only)</a>
+    </p>
+    <p class="help">Confirming is one write unit: it registers the whole reviewed plan or nothing at all. If the register moved under this plan, the confirm is refused and you are sent to a fresh preview.</p>
+  </form>
+
+  {% if page_obj.has_other_pages %}
+  <p class="row">
+    {% if page_obj.has_previous %}<a class="btn secondary" href="?page={{ page_obj.previous_page_number }}{{ query_suffix }}">Previous rows</a>{% endif %}
+    <span class="muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} · {{ total_decisions }} rows</span>
+    {% if page_obj.has_next %}<a class="btn secondary" href="?page={{ page_obj.next_page_number }}{{ query_suffix }}">Next rows</a>{% endif %}
+  </p>
+  {% endif %}
+</div>
+{% endblock %}

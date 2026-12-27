@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% load money tz %}
+{% block content %}
+<h1>Invoices</h1>
+<p><a class="btn" href="{% url 'invoice_draft_create' %}">Create an invoice</a></p>
+<p>Pick the client and work, add any expenses, then check everything before creating the PDF.</p>
+<p><a href="{% url 'legacy_list' %}">Legacy archive and coverage</a> · <a href="{% url 'invoice_numbering_setup' %}">Review next invoice number</a></p>
+{% if rows %}
+<table>
+  <thead><tr><th>Invoice</th><th>Client</th><th>Created</th><th>Status</th><th>Relationship</th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+    {% with invoice=row.invoice rel=row.relationship %}
+    <tr>
+      <td>
+        {% if invoice.status == 'draft' and not invoice.abandoned_at %}
+          <a href="{% url 'invoice_draft_detail' invoice.pk %}">{% if invoice.replacement_for_id %}Unissued draft{% else %}Open draft{% endif %}</a>
+        {% else %}
+          <a href="{% url 'invoice_detail' invoice.pk %}">{{ invoice.number|default:"Unissued draft" }}</a>
+        {% endif %}
+      </td>
+      <td>{{ invoice.client.name }}</td>
+      <td>{{ invoice.created_at|localtime|date:"Y-m-d H:i" }}</td>
+      <td>{{ row.lifecycle }}</td>
+      <td>
+        {% if rel.replaces %}Replaces <a href="{% url 'invoice_detail' rel.replaces.pk %}">{{ rel.replaces.label }}</a>{% endif %}
+        {% if rel.replaced_by %}Replaced by <a href="{% url 'invoice_detail' rel.replaced_by.pk %}">{{ rel.replaced_by.label }}</a>{% endif %}
+        {% if rel.awaiting_replacement %}No replacement yet{% endif %}
+        {% if not rel.replaces and not rel.replaced_by and not rel.awaiting_replacement %}—{% endif %}
+      </td>
+    </tr>
+    <tr>
+      <td colspan="5">
+        <details>
+          <summary>Details &amp; history</summary>
+          <dl class="invoice-history">
+            <dt>Lifecycle</dt>
+            <dd>{{ row.lifecycle }}{% if rel.replaces %} · Replaces <a href="{% url 'invoice_detail' rel.replaces.pk %}">{{ rel.replaces.label }}</a>{% endif %}{% if rel.replaced_by %} · Replaced by <a href="{% url 'invoice_detail' rel.replaced_by.pk %}">{{ rel.replaced_by.label }}</a>{% endif %}{% if rel.awaiting_replacement %} · No replacement yet{% endif %}</dd>
+
+            <dt>Amounts ({{ row.amounts.label }})</dt>
+            <dd>
+              Service ${{ row.amounts.service_cents|cents }} ·
+              Reimbursements ${{ row.amounts.reimbursements_cents|cents }} ·
+              <strong>Total ${{ row.amounts.total_cents|cents }}</strong>
+              {% if not row.amounts.issued %}<span class="muted">(draft/current estimates, not yet issued)</span>{% endif %}
+            </dd>
+
+            <dt>Service weeks</dt>
+            <dd>
+              {% if row.work_links %}
+                <ul>
+                  {% for link in row.work_links %}
+                  <li>{{ link.start }} to {{ link.end }} — {{ link.hours }} h
+                    {% if link.url %}<a href="{{ link.url }}">Open work week</a>{% else %}<span class="muted">source unavailable</span>{% endif %}
+                  </li>
+                  {% endfor %}
+                </ul>
+                <p class="muted">These are the hours on this invoice's issued snapshot. The linked work week shows the current record; it does not rewrite the historical hours here.</p>
+              {% elif row.work_history_omitted %}
+                <span class="muted">Draft — service weeks and work links appear after this invoice is issued.</span>
+              {% elif row.has_snapshot %}
+                <span class="muted">No service weeks on this invoice.</span>
+              {% else %}
+                <span class="muted">No snapshot yet.</span>
+              {% endif %}
+            </dd>
+
+            <dt>Dates (Pacific)</dt>
+            <dd>
+              {% if row.dates.issue_date %}Issued {{ row.dates.issue_date }} · {% endif %}
+              {% if row.dates.due_date %}Due {{ row.dates.due_date }} · {% endif %}
+              {% if row.dates.submission_date %}Submitted {{ row.dates.submission_date|localtime|date:"Y-m-d H:i" }} · {% endif %}
+              {% if row.dates.retracted_at %}Retracted {{ row.dates.retracted_at|localtime|date:"Y-m-d H:i" }}{% endif %}
+              {% if not row.dates.issue_date and not row.dates.due_date and not row.dates.submission_date and not row.dates.retracted_at %}<span class="muted">No issue/due/submission/retraction recorded.</span>{% endif %}
+            </dd>
+
+            <dt>Withdrawal reason</dt>
+            <dd>
+              {% if row.withdrawal_reason %}{{ row.withdrawal_reason }}{% else %}No reason recorded{% endif %}
+              <span class="muted">(a reference is not a reason; a retraction-repair explanation is not the withdrawal reason)</span>
+            </dd>
+
+            <dt>Correction reason (latest applied correction — separate from the withdrawal reason)</dt>
+            <dd>
+              {% if row.correction_reason.reason %}{{ row.correction_reason.reason }}{% elif row.correction_reason %}<span class="muted">No applied correction yet — latest revision is {{ row.correction_reason.state }}.</span>{% else %}—{% endif %}
+            </dd>
+
+            <dt>Funded correction reason (confirmed funded-correction proposal — separate from the withdrawal reason)</dt>
+            <dd>{% if row.funded_correction_reason %}{{ row.funded_correction_reason.reason }} <span class="muted">({{ row.funded_correction_reason.state }} · {{ row.funded_correction_reason.mode_display }})</span>{% else %}—{% endif %}</dd>
+
+            <dt>References (distinct from the reason)</dt>
+            <dd>
+              Submission: {% if row.references.submission_reference %}{{ row.references.submission_reference }}{% else %}—{% endif %}
+              · Retraction: {% if row.references.retraction_reference %}{{ row.references.retraction_reference }}{% else %}—{% endif %}
+            </dd>
+
+            <dt>PDF versions</dt>
+            <dd>
+              {% if row.pdf.versions %}
+                {% for pdf in row.pdf.versions %}v{{ pdf.version }}{% if pdf.is_current %} (current){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
+                {% if row.pdf.submitted_version %} · Submitted v{{ row.pdf.submitted_version }}{% endif %}
+                {% if row.pdf.current_version %} · Current v{{ row.pdf.current_version }}{% endif %}
+                · <a href="{% url 'invoice_detail' invoice.pk %}">Open for downloads</a>
+                {% if row.pdf.truncated %}<p class="muted">Showing the newest {{ row.pdf.versions|length }} versions; open the invoice detail page for all revisions.</p>{% endif %}
+                <p class="muted">PDF revisions belong to this one invoice number. A replacement invoice has its own number and starts at v1.</p>
+              {% else %}
+                <span class="muted">No PDF yet.</span>
+              {% endif %}
+            </dd>
+
+            {% if row.retraction_repairs %}
+            <dt>Retraction repair audit (evidence-date repairs — not the withdrawal reason)</dt>
+            <dd>
+              <ul>
+                {% for r in row.retraction_repairs %}
+                <li>{{ r.created_at|localtime|date:"Y-m-d H:i" }} — {{ r.actor }}: retraction {{ r.original_retracted_at|localtime|date:"Y-m-d H:i" }}{% if r.original_reference %} ({{ r.original_reference }}){% endif %} corrected to {{ r.corrected_retracted_at|localtime|date:"Y-m-d H:i" }}{% if r.corrected_reference %} ({{ r.corrected_reference }}){% endif %} — {{ r.reason }}</li>
+                {% endfor %}
+              </ul>
+              {% if row.retraction_repairs_truncated %}<p class="muted">Showing the most recent {{ row.retraction_repairs|length }} of more. Open the invoice detail page for the full audit.</p>{% endif %}
+            </dd>
+            {% endif %}
+          </dl>
+        </details>
+      </td>
+    </tr>
+    {% endwith %}
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+  <p>No invoices yet.</p>
+{% endif %}
+
+<p><a href="{% url 'workweek_unbilled_list' %}">View unbilled work →</a></p>
+{% endblock %}

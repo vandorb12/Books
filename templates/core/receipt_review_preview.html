@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Preview receipt review{% endblock %}
+{% block content %}
+<h1>Preview — exactly what confirming would record</h1>
+
+<div class="card">
+  <h2 style="margin-top:0;">The receipt</h2>
+  <p><strong>{{ source.client_name }}</strong> paid <strong>${{ source.amount_cents|cents }} {{ source.currency }}</strong> on {{ source.received_on }} into {{ source.destination_name }}.</p>
+  <p>Reference: {{ source.reference|default:"—" }}</p>
+  <p>Evidence note: {{ source.evidence_note|default:"—" }}</p>
+  <p class="muted">These are the exact receipt facts this preview is bound to. If any of them change before you confirm, the confirmation is refused and nothing is recorded.</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0;">The split you entered</h2>
+  <table>
+    <thead><tr><th>Component</th><th>You typed</th></tr></thead>
+    <tbody>
+      {% for comp in components %}
+      <tr><td>{{ comp.label }}</td><td>{{ comp.typed }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">Reason: {{ reason }}{% if note %} · Note: {{ note }}{% endif %}</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0;">The journal entry this confirmation would post</h2>
+  <table>
+    <thead><tr><th>Ledger account</th><th>Direction</th><th>Amount</th><th>Why</th></tr></thead>
+    <tbody>
+      {% for line in preview_lines %}
+      <tr>
+        <td>{{ line.label }}</td>
+        <td>{{ line.direction }}</td>
+        <td>${{ line.amount_cents|cents }}</td>
+        <td class="muted">{{ line.memo }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">Service income and an intentional advance both post as service income but stay recorded as separate facts. A client credit is money owed back to the client, not income. A purchase reimbursement is its own income line. Nothing on this preview page has been recorded yet.</p>
+</div>
+
+<form method="post" action="{% url 'receipt_review_confirm' source.payment_id %}">
+  {% csrf_token %}
+  {% for comp in components %}
+  <input type="hidden" name="{{ comp.name }}" value="{{ comp.typed }}">
+  {% endfor %}
+  <input type="hidden" name="reason" value="{{ reason }}">
+  <input type="hidden" name="note" value="{{ note }}">
+  <input type="hidden" name="preview_signature" value="{{ preview_signature }}">
+  <div class="row">
+    <button class="btn" type="submit">Confirm and post this review</button>
+    <a class="btn secondary" href="{% url 'receipt_review' source.payment_id %}">Cancel — go back</a>
+  </div>
+</form>
+<p class="muted">Confirming posts this receipt once. If anything about the receipt changed since this preview, the confirmation is refused and nothing is recorded.</p>
+{% endblock %}

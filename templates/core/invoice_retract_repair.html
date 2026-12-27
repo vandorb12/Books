@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load money tz %}
+{% block title %}Repair Retraction Evidence{% endblock %}
+{% block content %}
+<h1>Repair retraction evidence</h1>
+<p><a href="{% url 'invoice_detail' invoice.pk %}">&larr; Back to invoice {{ invoice.number }}</a></p>
+
+<div class="alert alert-warning">
+  <strong>{{ invoice.number }}</strong> has a recorded external retraction that is earlier than
+  its issue date or recorded submission. This is kept exactly as it was. An audited repair lets you
+  record the corrected evidence; the original evidence stays visible in the history below. No
+  automatic repair is ever run against your book.
+</div>
+
+<form method="post">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <label for="{{ form.corrected_date.id_for_label }}">{{ form.corrected_date.label }}</label>
+  {{ form.corrected_date }}{{ form.corrected_date.errors }}
+  <p class="help">{{ form.corrected_date.help_text }}</p>
+
+  <label for="{{ form.reference.id_for_label }}">{{ form.reference.label }}</label>
+  {{ form.reference }}{{ form.reference.errors }}
+
+  <label for="{{ form.reason.id_for_label }}">{{ form.reason.label }}</label>
+  {{ form.reason }}{{ form.reason.errors }}
+  <p class="help">{{ form.reason.help_text }}</p>
+
+  <div class="row">
+    <button type="submit" class="btn">Record audited repair</button>
+    <a class="btn secondary" href="{% url 'invoice_detail' invoice.pk %}">Cancel</a>
+  </div>
+</form>
+
+{% if repairs %}
+<h2>Repair history</h2>
+<ul>
+  {% for r in repairs %}
+  <li>{{ r.created_at|localtime }} &mdash; {{ r.actor }}: {{ r.original_retracted_at|localtime }} &rarr; {{ r.corrected_retracted_at|localtime }} ({{ r.reason }})</li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+<p><small>A repair is only allowed while the linked replacement is still an unissued draft and no
+funded correction has been confirmed. Issued replacements and completed funded corrections are immutable.</small></p>
+{% endblock %}

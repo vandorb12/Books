@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Record a payment{% endblock %}
+{% block content %}
+<h1>Record a payment</h1>
+<p class="muted">Step 1 — who paid and how much. If the money is actually received, add the confirmed receipt date and the account that received it. Without both, this stays pending evidence and cannot reduce an invoice balance.</p>
+
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<ul class="errorlist">{{ form.non_field_errors }}</ul>{% endif %}
+  {% for field in form %}
+  <p>
+    <label for="{{ field.id_for_label }}">{{ field.label }}</label><br>
+    {{ field }}
+    {% if field.errors %}<span class="field-errors">{{ field.errors|striptags }}</span>{% endif %}
+  </p>
+  {% endfor %}
+  <button class="btn" type="submit">Save payment</button>
+  <a class="btn secondary" href="{% url 'payment_list' %}">Cancel</a>
+</form>
+
+<p style="margin-top:24px;"><a href="{% url 'payment_list' %}">← Payments</a></p>
+{% endblock %}

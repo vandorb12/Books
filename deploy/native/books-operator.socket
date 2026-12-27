@@ -1,0 +1,14 @@
+[Unit]
+Description=Books private network decisions
+After=systemd-sysusers.service
+
+[Socket]
+ListenStream=/run/books-operator.sock
+SocketMode=0660
+SocketGroup=books
+Accept=yes
+MaxConnections=4
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

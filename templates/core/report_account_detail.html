@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% load money tz %}
+{% block title %}Account transactions {{ report.account.code }}{% endblock %}
+{% block content %}
+<h1>Account transactions — {{ report.account.code }} {{ report.account.label }}</h1>
+<p class="muted">The general ledger for one account: the balance carried in from posted lines dated before
+this window, then every posted line in date order with a running balance. Each line links to its journal
+entry and, where the posting recorded one, to the original source record. Read-only.</p>
+
+{% include "core/_report_shell.html" %}
+
+<div class="card">
+  <p style="margin-top:0;">
+    <strong>{{ report.account.code }} {{ report.account.label }}</strong>
+    <span class="muted">({{ report.account.category }}{% if report.account.source_account_id %} &middot; linked to tracked account #{{ report.account.source_account_id }}{% else %} &middot; chart reference account, not a tracked register{% endif %})</span>
+  </p>
+  <div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+    <thead><tr><th>Beginning balance</th><th>Movement debits</th><th>Movement credits</th><th>Net movement</th><th>Ending balance</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>${{ report.beginning_balance_cents|cents }}</td>
+        <td>${{ report.movement_debit_cents|cents }}</td>
+        <td>${{ report.movement_credit_cents|cents }}</td>
+        <td>${{ report.movement_balance_cents|cents }}</td>
+        <td><strong>${{ report.ending_balance_cents|cents }}</strong></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+  <p class="muted" style="margin-bottom:0;">
+    The beginning balance is the net of every posted line dated before
+    {{ report.request.economic_window.start }}{% if report.beginning_entry_ids %}
+    ({% for entry_id in report.beginning_entry_ids %}<a href="{% url 'journal_entry' entry_id %}">#{{ entry_id }}</a> {% endfor %}){% else %} (nothing was posted before this window){% endif %}.
+    It is not an assumed starting figure.
+  </p>
+</div>
+
+<h2>Posted lines in this window</h2>
+{% if report.lines %}
+<div class="report-scroll" tabindex="0" role="region" aria-label="Scrollable report table">
+<table>
+  <thead>
+    <tr>
+      <th>Economic date</th><th>Entry</th><th>Type</th><th>Debit</th><th>Credit</th>
+      <th>Running balance</th><th>Memo / reason</th><th>Source</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for line in report.lines %}
+    <tr>
+      <td>{{ line.economic_date }}</td>
+      <td><a href="{% url 'journal_entry' line.entry_id %}">#{{ line.entry_id }}</a>{% if line.revision %} <span class="muted">rev {{ line.revision }}</span>{% endif %}</td>
+      <td>{{ line.type_label }}{% if line.reversed_by_ids or line.replaced_by_ids %} <span class="badge">later corrected</span>{% endif %}</td>
+      <td>{% if line.direction == "debit" %}${{ line.amount_cents|cents }}{% endif %}</td>
+      <td>{% if line.direction == "credit" %}${{ line.amount_cents|cents }}{% endif %}</td>
+      <td>${{ line.running_balance_cents|cents }}</td>
+      <td>{{ line.memo|default:"" }}{% if line.reason %} <span class="muted">— {{ line.reason }}</span>{% endif %}
+        {% if line.reverses_id %}<br><span class="muted">reverses <a href="{% url 'journal_entry' line.reverses_id %}">#{{ line.reverses_id }}</a></span>{% endif %}
+        {% if line.replaces_id %}<br><span class="muted">replaces <a href="{% url 'journal_entry' line.replaces_id %}">#{{ line.replaces_id }}</a></span>{% endif %}
+      </td>
+      <td>
+        {% for link in line.source_links %}
+          {% if link.url %}<a href="{{ link.url }}">{{ link.label }}</a>{% else %}{{ link.label }}{% endif %}{% if not forloop.last %}, {% endif %}
+        {% empty %}<span class="muted">no source reference recorded</span>{% endfor %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">No posted line for this account inside this window. The beginning and ending balances above
+are unchanged by it, and this page does not create activity.</p>
+{% endif %}
+
+<h2>What these columns mean</h2>
+<div class="card">
+  <ul style="margin:0;padding-left:18px;">
+    {% for claim, text in report.claims.items %}
+    <li>{{ text }}</li>
+    {% endfor %}
+  </ul>
+</div>
+
+<p class="muted"><a href="{% url 'reports' %}?{{ report_query }}">Back to Reports</a> &middot;
+<a href="{% url 'report_trial_balance' %}?{{ report_query }}">Trial balance</a></p>
+{% endblock %}

@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}{{ account.name }} review history{% endblock %}
+{% block content %}
+<h1>{{ account.name }} — review history for checkpoint {{ reconciliation.pk }}</h1>
+<p class="help">
+  <a href="{% url 'account_list' %}">Accounts</a>
+  · <a href="{% url 'account_register' account.pk %}">{{ account.name }} register</a>
+  · <a href="{% url 'account_reconcile' account.pk %}">{{ account.name }} statement reconciliation</a>
+  · <a href="{% url 'journal' %}">Journal</a>
+</p>
+
+<div class="caution">
+  <strong>These are the facts each review saved when it was accepted.</strong>
+  <p>Every value on this page is read straight out of a stored, immutable review
+  snapshot. This page never re-runs the preview, never re-reads today's register or
+  ledger, and never recalculates a saved review against the current state; it also
+  writes nothing. A number here is what the owner reviewed at that time, so it can
+  differ from what the same period would show today. The computed closing and variance
+  are derived only from the opening balance and movement amounts this review itself
+  recorded, never from live data. Values marked <em>recorded at review time</em> are
+  exactly that.</p>
+</div>
+
+<div class="card">
+  <table>
+    <tr><th>Account</th><td>{{ account.name }} · {{ account.account_type }} ({{ balance_noun }}, {{ account.currency }})</td></tr>
+    <tr><th>Checkpoint period</th><td>{{ reconciliation.period_start }} → {{ reconciliation.period_end }} (checkpoint id {{ reconciliation.pk }})</td></tr>
+    <tr><th>Stored checkpoint status <span class="help">(the checkpoint's current recorded status, not a review snapshot)</span></th>
+      <td>{{ checkpoint_status_label }}{% if checkpoint_locked %} <span class="badge off">locked</span>{% endif %}</td></tr>
+    <tr><th>Accepted revisions</th><td>{{ revision_rows|length }}</td></tr>
+  </table>
+  <p class="help">A recheck appends the next revision; it never edits an earlier one.
+  Each revision below keeps its own reviewer, time, confirmation reason, arithmetic and
+  evidence, so the whole history of this checkpoint stays inspectable. A revision that was
+  accepted before the confirmation reason was saved with the review says so in its own
+  table: those words are missing from that review, and this page does not borrow the
+  checkpoint's current note to fill the gap.</p>
+</div>
+
+{% for revision in revision_rows %}
+<div class="card">
+  <h2>Revision {{ revision.revision }} — {{ revision.period_start }} → {{ revision.period_end }}</h2>
+  <table>
+    <tr><th>Reviewed by</th><td>{{ revision.reviewer }}</td></tr>
+    <tr><th>Reviewed at</th><td>{{ revision.reviewed_at|date:"Y-m-d H:i" }} <span class="help">recorded at review time</span></td></tr>
+    <tr><th>Confirmation reason this review saved</th>
+      <td>{% if revision.review_reason_recorded %}{{ revision.review_reason }} <span class="help">the owner's words as this revision stored them</span>{% else %}<span class="badge off">reason not recorded</span> <span class="help">this review did not retain the reason text; it is not inferred from the request hash or the checkpoint's current note</span>{% endif %}</td></tr>
+    <tr><th>Review id</th><td><span class="help">{{ revision.review_id }}</span></td></tr>
+    <tr><th>Confirmation request id</th><td><span class="help">{{ revision.request_id }}</span></td></tr>
+    <tr><th>Snapshot digest (SHA-256)</th><td><span class="help">{{ revision.preview_digest }}</span></td></tr>
+    <tr><th>Protected statement file this review read</th>
+      <td>{{ revision.evidence_filename }} · {{ revision.evidence_bytes }} bytes ·
+        <span class="help">{{ revision.evidence_sha256|slice:":16" }}…</span> ·
+        <a href="{% url 'statement_reconciliation_evidence' account.pk revision.evidence_id %}">Open the original</a>
+        <span class="help">(protected evidence download for this account; the private storage location is never shown)</span></td></tr>
+  </table>
+
+  <h3>Statement arithmetic <span class="help">recorded at review time</span></h3>
+  <table>
+    <tr><th>Bounds</th><td>{{ revision.period_start }} → {{ revision.period_end }}</td></tr>
+    <tr><th>Opening balance</th><td>{% if revision.opening_display is not None %}${{ revision.opening_display }}{% else %}not established{% endif %} <span class="help">opened from {{ revision.opening_source|default:"no recorded upstream lineage" }}</span></td></tr>
+    <tr><th>Recorded movements</th><td>{{ revision.movement_count }} · recorded signed total {% if revision.movement_total_display is not None %}{{ revision.movement_total_display }}{% else %}—{% endif %}</td></tr>
+    <tr><th>Computed closing balance <span class="help">(recorded opening + recorded movements only)</span></th><td>{% if revision.computed_display is not None %}${{ revision.computed_display }}{% else %}not established{% endif %}</td></tr>
+    <tr><th>Statement closing balance the owner typed</th><td>{% if revision.statement_display is not None %}${{ revision.statement_display }}{% else %}—{% endif %}</td></tr>
+    <tr><th>Variance <span class="help">(computed closing − typed statement balance, from recorded numbers only)</span></th><td>{% if revision.variance_display is not None %}{{ revision.variance_display }}{% else %}—{% endif %}</td></tr>
+  </table>
+
+  {% if revision.movements %}
+  <h3>Every movement this review counted <span class="help">as recorded</span></h3>
+  <table>
+    <tr><th>Statement date</th><th>Amount</th><th>Description</th><th>Source lineage</th><th>Row decision</th><th>Counted</th></tr>
+    {% for movement in revision.movements %}
+    <tr{% if not movement.counted %} class="inactive"{% endif %}>
+      <td>{{ movement.statement_date }}</td>
+      <td>{{ movement.amount_display }}</td>
+      <td>{{ movement.description|default:"—" }}</td>
+      <td>{{ movement.source_lineage }} <span class="help">(movement {{ movement.movement_id }})</span></td>
+      <td>{{ movement.resolution_status }}</td>
+      <td>{% if movement.counted %}yes{% else %}no{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% elif revision.movements_recorded %}
+  <p class="help">This review recorded no counted movement. A period with no movements can still be valid when the recorded opening and closing balances are equal.</p>
+  {% else %}
+  <p class="help">The saved movement details are incomplete, so their total cannot be established from this review.</p>
+  {% endif %}
+
+  {% if revision.coverage_ranges %}
+  <h3>Coverage this review named <span class="help">as recorded</span></h3>
+  <table>
+    <tr><th>Range</th><th>Covers</th><th>Named source</th><th>Counts as coverage</th><th>Why</th></tr>
+    {% for entry in revision.coverage_ranges %}
+    <tr{% if not entry.counts_as_coverage %} class="inactive"{% endif %}>
+      <td>range {{ entry.index }}</td>
+      <td>{{ entry.start }} → {{ entry.end }}</td>
+      <td>{% if entry.ref %}{{ entry.kind }} {{ entry.ref }}{% if entry.label %} · {{ entry.label }}{% endif %}{% else %}none named{% endif %}</td>
+      <td>{% if entry.counts_as_coverage %}yes{% else %}no{% endif %}</td>
+      <td>{{ entry.reason }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+
+  {% if revision.evidence_lineage %}
+  <h3>What each coverage range actually resolved to <span class="help">evidence identity as recorded</span></h3>
+  <table>
+    <tr><th>Range</th><th>Kind</th><th>Source id</th><th>File</th><th>Bytes</th><th>SHA-256</th><th>Rows</th></tr>
+    {% for entry in revision.evidence_lineage %}
+    <tr>
+      <td>{{ entry.range_start }} → {{ entry.range_end }}</td>
+      <td>{{ entry.kind }}</td>
+      <td><span class="help">{{ entry.identity }}</span></td>
+      <td>{{ entry.filename }}</td>
+      <td>{{ entry.byte_length }}</td>
+      <td><span class="help">{{ entry.file_sha256|slice:":16" }}…</span></td>
+      <td>{% if entry.row_count is not None %}{{ entry.row_count }}{% else %}—{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+
+  {% if revision.reviewed_periods %}
+  <h3>Periods this review saw already on this account <span class="help">prior-review facts as recorded</span></h3>
+  <table>
+    <tr><th>Checkpoint id</th><th>Period</th><th>Status</th></tr>
+    {% for period in revision.reviewed_periods %}
+    <tr><td>{{ period.reconciliation_id }}</td><td>{{ period.period_start }} → {{ period.period_end }}</td><td>{{ period.status }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+
+  {% if revision.checkpoint %}
+  <h3>Upstream checkpoint this review opened from <span class="help">recorded at review time</span></h3>
+  <table>
+    <tr><th>Checkpoint revision</th><td>{{ revision.checkpoint.revision }}</td></tr>
+    <tr><th>Closing</th><td>{{ revision.checkpoint.closing_date }} at {% if revision.checkpoint.closing_display is not None %}${{ revision.checkpoint.closing_display }}{% else %}not established{% endif %}</td></tr>
+    <tr><th>Reviewed by</th><td>{{ revision.checkpoint.reviewer|default:"—" }}</td></tr>
+    <tr><th>Source</th><td>{{ revision.checkpoint.source_ref|default:"—" }}</td></tr>
+  </table>
+  {% endif %}
+
+  {% if revision.prior_review %}
+  <h3>Reviewed period this one bridged from <span class="help">prior-review facts as recorded</span></h3>
+  <table>
+    <tr><th>Prior checkpoint</th><td>{{ revision.prior_review.reconciliation_id }} ({{ revision.prior_review.period_start }} → {{ revision.prior_review.period_end }})</td></tr>
+    <tr><th>Prior review</th><td>review {{ revision.prior_review.review_id }} revision {{ revision.prior_review.review_revision }}</td></tr>
+    <tr><th>Prior closing balance</th><td>{% if revision.prior_review.closing_display is not None %}${{ revision.prior_review.closing_display }}{% else %}—{% endif %}</td></tr>
+  </table>
+  {% endif %}
+
+  {% if revision.historical %}
+  <h3>Historical reconstruction this review recorded <span class="help">separate from verified forward coverage</span></h3>
+  <table>
+    <tr><th>Reconstructed opening balance</th><td>{% if revision.historical.opening_display is not None %}${{ revision.historical.opening_display }}{% else %}—{% endif %}</td></tr>
+    <tr><th>Restated from checkpoint revision</th><td>{{ revision.historical.root_revision }} closing {{ revision.historical.root_closing_date }}</td></tr>
+  </table>
+  {% endif %}
+
+  {% if revision.recheck %}
+  <h3>Recheck and correction-impact facts <span class="help">as recorded by this recheck</span></h3>
+  <table>
+    <tr><th>Rechecks checkpoint</th><td>{{ revision.recheck.reconciliation_id }} ({{ revision.recheck.period_start }} → {{ revision.recheck.period_end }}), status {{ revision.recheck.prior_status_label }}</td></tr>
+    <tr><th>Reconfirmed at prior review revision</th><td>{{ revision.recheck.prior_review_revision }}</td></tr>
+    <tr><th>Recorded correction impacts touching these dates</th><td>{{ revision.recheck.impact_count }}</td></tr>
+  </table>
+  {% if revision.recheck.period_impacts %}
+  <table>
+    <tr><th>Event</th><th>Revision</th><th>Strategy</th><th>Dates</th></tr>
+    {% for impact in revision.recheck.period_impacts %}
+    <tr><td>{{ impact.event_key }}</td><td>{{ impact.revision }}</td><td>{{ impact.strategy }}</td><td>{{ impact.date_from }} → {{ impact.date_to }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  {% if revision.recheck.replaced_lineage %}<p class="help">This recheck records a prior review whose lineage has since been replaced; both prior-review identities were bound into it.</p>{% endif %}
+  {% if revision.recheck.replaced_root %}<p class="help">This recheck records a verified root checkpoint that has since been replaced at the same closing boundary; both root identities were bound into it.</p>{% endif %}
+  {% if revision.recheck.remainder %}<p class="help">This recheck reconfirms the remaining dates of the stored period after the current verified checkpoint superseded its first days ({{ revision.recheck.superseded_head.start }} → {{ revision.recheck.superseded_head.end }}); the checkpoint's start was amended to the reviewed remainder through this recorded action, and the earlier revision still records the original bounds.</p>{% endif %}
+  {% endif %}
+
+  {% if revision.unsupported_movements %}
+  <h3>Movements this review could not count <span class="help">as recorded</span></h3>
+  <table>
+    <tr><th>Statement date</th><th>Amount</th><th>Currency</th><th>Description</th></tr>
+    {% for movement in revision.unsupported_movements %}
+    <tr class="inactive"><td>{{ movement.statement_date }}</td><td>{{ movement.amount_display }}</td><td>{{ movement.currency }}</td><td>{{ movement.description|default:"—" }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+
+  {% if revision.unregistered_rows %}
+  <h3>Statement rows left needing a decision <span class="help">as recorded</span></h3>
+  <table>
+    <tr><th>Date</th><th>Amount</th><th>Description</th></tr>
+    {% for row in revision.unregistered_rows %}
+    <tr><td>{{ row.statement_date }}</td><td>{{ row.amount_display }}</td><td>{{ row.description|default:"—" }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</div>
+{% empty %}
+<div class="card">
+  <p>This checkpoint has no accepted review snapshot yet, so there is no revision to
+  show. A review is recorded when a reviewed preview is confirmed; a recheck appends
+  the next revision. Nothing here invents a review.</p>
+</div>
+{% endfor %}
+{% endblock %}

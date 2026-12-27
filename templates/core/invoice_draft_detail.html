@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% load money tz %}
+{% block title %}Build invoice — {{ draft.client.name }}{% endblock %}
+{% block content %}
+<h1>Build your invoice</h1>
+<div class="card">
+  <p><strong>{{ draft.client.name }}</strong> · Draft saved · <strong>Total so far: ${{ grand_total|cents }}</strong></p>
+  <nav aria-label="Invoice steps" class="row">
+    <a href="?step=client" {% if step == 'client' %}aria-current="step"{% endif %}>1. Client</a>
+    <a href="?step=work" {% if step == 'work' %}aria-current="step"{% endif %}>2. Work</a>
+    <a href="?step=expenses" {% if step == 'expenses' %}aria-current="step"{% endif %}>3. Expenses</a>
+    <a href="?step=payment" {% if step == 'payment' %}aria-current="step"{% endif %}>4. Payment</a>
+    <a href="{% url 'invoice_finalize_review' draft.pk %}">5. Review</a>
+  </nav>
+  <p class="help">Your added items and saved choices stay in this draft. You can leave and return, or go back to an earlier step.</p>
+</div>
+{% if draft.replacement_for_id %}
+<p>This replaces <a href="{% url 'invoice_detail' draft.replacement_for_id %}">an earlier invoice</a>. Its saved details are preserved.
+<a href="{% url 'invoice_revision_edit' draft.pk %}">Correct selected work or sources</a></p>
+{% endif %}
+{% if stale %}
+<div class="card"><strong>Some saved rates have changed.</strong>
+<p>Your invoice still has the saved amounts. Issuing is held until you update this draft to the current rates.</p>
+{% for s in stale %}<p>{{ s.allocation.work_week.service_start_date }} — saved rate ${{ s.old_rate_cents|cents }}/hour</p>{% endfor %}
+<form method="post" action="{% url 'invoice_draft_review_rates' draft.pk %}">{% csrf_token %}<button class="btn" type="submit">Update draft to current rates</button></form></div>
+{% endif %}
+{% if purchase_stale %}<div class="card"><strong>An expense changed after you added it.</strong>
+{% for s in purchase_stale %}<p>{{ s.purchase.description }}: invoice ${{ s.billed_cents|cents }}, original record now ${{ s.current_cents|cents }}. Review before creating the PDF.</p>{% endfor %}</div>{% endif %}
+{% if purchase_blocked %}<div class="card"><strong>Needs review: an expense on this draft can no longer be billed.</strong>
+{% for b in purchase_blocked %}<p>{{ b.reason }}</p>{% endfor %}
+<p class="help">Removing the expense from this draft does not change the original record.</p></div>{% endif %}
+
+{% if step == 'client' %}
+<h2>Who are you billing?</h2>
+<div class="card"><strong>{{ draft.client.name }}</strong><p>{{ draft.client.postal_address|default:"No address entered"|linebreaksbr }}<br>{{ draft.client.phone|default:"No phone entered" }}<br>{{ draft.client.email }}</p>
+<a href="{% url 'client_detail' draft.client.pk %}">Check or edit client details</a></div>
+<p>This draft belongs to this client. If you chose the wrong client, discard this draft and start a new one. Work cannot be moved between clients.</p>
+<div class="row"><a class="btn secondary" href="{% url 'invoice_draft_list' %}">Save and leave</a><a class="btn" href="?step=work">Continue to work →</a></div>
+{% elif step == 'work' %}
+<h2>What work should we include?</h2>
+<p>Choose the confirmed weeks you want to bill. Click <strong>Add selected weeks</strong> to check the total here, or <strong>Continue</strong> to save your selection and move on.</p>
+{% if allocations %}
+<div class="card"><h3>Work already on this invoice</h3>
+{% for alloc in allocations %}
+<p><strong>{{ alloc.work_week.service_start_date|date:"M j, Y" }} – {{ alloc.work_week.service_end_date|date:"M j, Y" }}</strong><br>{{ alloc.description_snapshot }}<br>
+{% for seg in alloc.segments.all %}{% if seg.is_current %}{% if seg.day_kind == "weekend" %}Weekend · {% endif %}{{ seg.allocated_hours }} hours × ${{ seg.hourly_cents|cents }}{% if not forloop.last %}<br>{% endif %}{% endif %}{% endfor %}
+<br><strong>${{ alloc.line_total_cents|cents }}</strong></p>
+{% if not draft.replacement_for_id %}<form method="post" action="{% url 'invoice_draft_remove_item' draft.pk %}">{% csrf_token %}<input type="hidden" name="kind" value="work"><input type="hidden" name="item" value="{{ alloc.pk }}"><button class="btn secondary">Remove this week</button></form>{% endif %}
+{% endfor %}</div>
+{% endif %}
+{% if previews %}
+<form id="work-selection" method="post" action="{% url 'invoice_draft_select_weeks' draft.pk %}">
+{% csrf_token %}
+{% for ww, preview in previews %}
+<div class="card">
+<label for="week_{{ ww.pk }}"><input id="week_{{ ww.pk }}" type="checkbox" name="work_week" value="{{ ww.pk }}" {% if ww.pk|stringformat:'s' in chosen_week_ids %}checked{% endif %} {% if preview.error %}disabled aria-describedby="week-error-{{ ww.pk }}"{% endif %}>
+{{ ww.service_start_date|date:"M j, Y" }} – {{ ww.service_end_date|date:"M j, Y" }}</label>
+<p>{{ ww.engagement.description }} · {{ ww.effective_hours }} confirmed hours</p>
+{% if preview.error %}<p id="week-error-{{ ww.pk }}">{{ preview.error }} <a href="{% url 'engagement_list' %}">Check the service's rates</a>.</p>
+{% elif preview.has_boundary %}
+<p><strong>Review the hours at each rate.</strong> Use zero for an unused rate. Together they must equal {{ ww.effective_hours }} hours. Check this week's box to include it.</p>
+{% for seg in preview.segments %}
+<label for="week_{{ ww.pk }}_rate_{{ seg.key }}">{% if seg.day_kind == "weekend" %}Weekend hours{% else %}Hours{% endif %} at ${{ seg.hourly_cents|cents }}/hour (from {{ seg.rate.effective_from|date:"M j, Y" }})</label>
+<input id="week_{{ ww.pk }}_rate_{{ seg.key }}" type="number" min="0" max="9999.99" step="0.01" name="week_{{ ww.pk }}_rate_{{ seg.key }}" value="{{ seg.input_hours }}">
+{% endfor %}
+<button type="submit" class="btn secondary" name="preview_week" value="{{ ww.pk }}">Check amount</button>
+{% if preview.split_error %}<p class="field-errors">{{ preview.split_error }}</p>
+{% elif not preview.pending %}<p>{% if preview.reviewed %}Last checked total{% else %}Suggested total from recorded hours{% endif %} <strong>${{ preview.total_cents|cents }}</strong></p>{% endif %}
+{% else %}
+{% for seg in preview.segments %}<p>{{ seg.allocated_hours }} hours × ${{ seg.hourly_cents|cents }}/hour = <strong>${{ preview.total_cents|cents }}</strong></p>{% endfor %}
+{% endif %}
+</div>
+{% endfor %}
+<button class="btn" type="submit">Add selected weeks</button>
+</form>
+{% else %}<p>No more confirmed, unbilled weeks are available for this client. <a href="{% url 'workweek_pending_list' %}">Go to Work to confirm a week</a>.</p>{% endif %}
+{% if reserved %}<details><summary>Weeks already held by a draft</summary><ul>{% for ww in reserved %}<li>{{ ww.service_start_date }} – {{ ww.service_end_date }}</li>{% endfor %}</ul></details>{% endif %}
+<div class="row"><a class="btn secondary" href="?step=client">← Back to client</a><a class="btn secondary" href="{% url 'invoice_draft_list' %}">Save and leave</a>{% if previews %}<button class="btn" form="work-selection" name="continue" value="1">Continue to expenses →</button>{% else %}<a class="btn" href="?step=expenses">Continue to expenses →</a>{% endif %}</div>
+
+{% elif step == 'expenses' %}
+<h2>Any expenses to include?</h2>
+<p>Select purchases the client should repay. They appear as one <strong>Reimbursements</strong> line on the invoice. You can skip this step if there are none.</p>
+{% if draft_purchases %}<div class="card"><h3>Expenses already included — ${{ reimbursements_cents|cents }}</h3>
+{% for a in draft_purchases %}<p><a href="{% url 'purchase_detail' a.purchase.pk %}">{{ a.purchase.description }}</a> · ${{ a.amount_cents_snapshot|cents }}<br>
+{% if a.purchase.current_receipt %}Receipt attached: {{ a.purchase.current_receipt.filename }}{% else %}Missing receipt — open the purchase to attach one.{% endif %}</p>
+{% if not draft.replacement_for_id %}<form method="post" action="{% url 'invoice_draft_remove_item' draft.pk %}">{% csrf_token %}<input type="hidden" name="kind" value="purchase"><input type="hidden" name="item" value="{{ a.pk }}"><button class="btn secondary">Remove this expense</button></form>{% endif %}
+{% endfor %}<p class="help">Provide these receipts with the invoice when you submit it through Bill.com.</p></div>{% endif %}
+<form id="expense-selection" method="post" action="{% url 'invoice_draft_select_expenses' draft.pk %}">{% csrf_token %}</form>
+{% if unbilled_purchases %}
+{% for p in unbilled_purchases %}<label><input type="checkbox" form="expense-selection" name="purchase" value="{{ p.pk }}"> {{ p.purchase_date|date:"M j, Y" }} · {{ p.description }} · ${{ p.amount_cents|cents }}</label>{% endfor %}
+
+{% else %}<p>No additional purchases are waiting. <a href="{% url 'purchase_create' %}">Record a purchase</a>.</p>{% endif %}
+{% if blocked_purchases %}<div class="card"><h3>Needs review before these expenses can be billed</h3>
+{% for b in blocked_purchases %}<p>{{ b.reason }}</p>{% endfor %}
+<p class="help">These stay in the expense queue until the refund or split behind them is reviewed. They are not hidden or deleted.</p></div>{% endif %}
+<h3>Mileage support (optional)</h3>
+<p>Rate pending. Trips can be included in the separate support report; they do not add a charge to this invoice.</p>
+{% if draft_trips %}<div class="card">
+{% for a in draft_trips %}<p>{{ a.trip.trip_date }} · {{ a.trip.start_location }} to {{ a.trip.destination }} · {{ a.entered_miles_snapshot }} miles</p>
+{% if not draft.replacement_for_id %}<form method="post" action="{% url 'invoice_draft_remove_item' draft.pk %}">{% csrf_token %}<input type="hidden" name="kind" value="trip"><input type="hidden" name="item" value="{{ a.pk }}"><button class="btn secondary">Remove this trip</button></form>{% endif %}{% endfor %}
+<a href="{% url 'invoice_draft_mileage_support' draft.pk %}">View mileage support</a></div>{% endif %}
+{% if unbilled_trips %}
+{% for trip in unbilled_trips %}<label><input type="checkbox" form="expense-selection" name="trip" value="{{ trip.pk }}"> {{ trip.trip_date }} · {{ trip.start_location }} to {{ trip.destination }} · {{ trip.entered_miles }} miles</label>{% endfor %}{% endif %}
+<div class="row"><button class="btn secondary" form="expense-selection">Save selected items</button><a class="btn secondary" href="?step=work">← Back to work</a><button class="btn" form="expense-selection" name="continue" value="1">Continue to payment →</button></div>
+
+{% elif step == 'payment' %}
+<h2>When should they pay?</h2>
+<p>Saved agreement: <strong>{{ payment_label }}</strong> · {{ payment_source_label }}.</p>
+<p>You'll confirm the actual payment deadline on the final review screen.</p>
+{% if terms.late_wording %}<p>Current late-payment note: {{ terms.late_wording|linebreaksbr }}</p>{% else %}<p>No late-payment note will appear.</p>{% endif %}
+{% if draft.document_snapshot %}
+<p>This replacement uses the original invoice's saved agreement and note. <a href="{% url 'invoice_revision_edit' draft.pk %}">Review a correction</a> to change them.</p>
+<div class="row"><a class="btn secondary" href="?step=expenses">← Back to expenses</a><a class="btn" href="{% url 'invoice_finalize_review' draft.pk %}">Continue to review →</a></div>
+{% else %}
+<form method="post" action="{% url 'invoice_draft_set_terms' draft.pk %}">{% csrf_token %}
+{{ terms_form.non_field_errors }}
+<p>{{ terms_form.payment_term_override.label_tag }} {{ terms_form.payment_term_override }} {{ terms_form.payment_term_override.errors }}</p>
+<details {% if terms_form.errors or draft.late_wording_override or draft.omit_late_wording %}open{% endif %}>
+<summary>Add or change a late-payment note (optional)</summary>
+<fieldset><legend>{{ terms_form.late_wording_mode.label }}</legend>{{ terms_form.late_wording_mode }}{{ terms_form.late_wording_mode.errors }}</fieldset>
+<p>{{ terms_form.late_wording_override.label_tag }} {{ terms_form.late_wording_override }} {{ terms_form.late_wording_override.errors }}</p>
+<p class="help">Use the wording agreed with your client. This only adds text; the app does not calculate a late fee.</p>
+</details>
+<div class="row"><a class="btn secondary" href="?step=expenses">← Back to expenses</a><button class="btn secondary" type="submit">Save choices</button><button class="btn" type="submit" name="continue" value="1">Save and review invoice →</button></div>
+</form>
+{% endif %}
+{% endif %}
+<hr>
+<p class="help">Use the save button on this step, or Continue to save and move on. Removing an item saves immediately. Payment choices are saved when you click Save. Creating the PDF is a separate review step.</p>
+<form method="post" action="{% url 'invoice_draft_abandon' draft.pk %}">{% csrf_token %}<button class="btn secondary" onclick="return confirm('Discard this draft? Ordinary draft items become available again. A replacement keeps its links and reservations.')">Discard draft</button></form>
+{% endblock %}

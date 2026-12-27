@@ -1,0 +1,104 @@
+/* M10-005 Work calendar — compact Monday-Sunday grid per the approved
+   docs/m9/preview.html layout. Colors reuse the base palette
+   (--ink, --muted, --line, --accent, --ok, --warn). Legible at 360px. */
+.cal-head { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; justify-content:space-between; }
+.cal-head h1 { margin:0 0 2px; }
+.cal-switch { display:flex; gap:6px; }
+.cal-switch a { border:1px solid var(--line); border-radius:8px; padding:6px 14px; background:var(--card); margin:0; }
+.cal-switch a.on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
+.cal-nav { display:flex; gap:14px; flex-wrap:wrap; margin:10px 0; }
+.cal-filters { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin:12px 0; }
+.cal-filters label { margin:0; font-weight:600; font-size:13px; }
+.cal-filters select { min-width:190px; max-width:100%; }
+.cal-summary { margin:8px 0; }
+
+/* M10-008 — month totals selector, cross-month explanation and the
+   once-per-invoice balance strip. Same pill language as .cal-switch. */
+.cal-mode { display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 2px; }
+.cal-mode a { border:1px solid var(--line); border-radius:8px; padding:5px 12px; background:var(--card); margin:0; font-size:13px; font-weight:600; }
+.cal-mode a.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+.cal-mode a:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+.cal-primary { font-size:18px; }
+.cal-cross { margin:2px 0 8px; }
+.cal-invoices-head { margin:14px 0 4px; font-size:16px; }
+.cal-invoice { border:1px solid var(--line); border-radius:10px; background:var(--card); padding:8px 14px; margin:8px 0; display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; }
+
+/* Seven equal columns, hairline gaps, headers once. */
+.cal-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:10px; overflow:hidden; margin:12px 0; }
+.cal-dow { background:#e9eff5; color:var(--muted); font-size:12px; font-weight:600; padding:6px 4px; text-align:center; margin:0; }
+.cal-cell { display:flex; flex-direction:column; gap:2px; text-decoration:none; color:var(--ink); background:#fff; padding:8px 6px; min-height:64px; margin:0; }
+.cal-cell b { font-size:13px; color:var(--muted); font-weight:600; }
+.cal-cell strong { font-size:15px; }
+.cal-cell small { font-size:11px; color:var(--muted); }
+.cal-cell:hover { background:#eef4fa; }
+.cal-cell:focus-visible, .cal-switch a:focus-visible, .cal-nav a:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+.cal-active { background:#eef7ff; box-shadow:inset 0 0 0 2px var(--accent); }
+.cal-neighbor { color:#aab5c2; background:#f6f8fb; }
+.cal-neighbor b { color:#aab5c2; font-weight:500; }
+.cal-neighbor small { color:#aab5c2; }
+/* Proposed hours read differently from confirmed: amber, dashed. */
+.cal-proposed { border-top:3px solid #ecc37b; }
+.cal-proposed strong { color:var(--warn); font-weight:600; }
+.cal-proposed small { color:var(--warn); }
+
+.cal-card { border:1px solid var(--line); border-radius:10px; background:var(--card); padding:10px 14px; margin:10px 0; display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; }
+.cal-card-wide { display:block; }
+.cal-card-head { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; }
+.cal-range { font-weight:600; }
+.cal-eng { color:var(--muted); font-size:13px; }
+.cal-bill { color:var(--muted); font-size:12px; }
+.cal-card-total { font-weight:700; }
+.cal-total { margin:8px 0 4px; }
+
+/* Status badges — gray scheduled, amber review, blue billable, slate
+   issued family, green paid, red overdue. Gaps keep a dashed outline. */
+.cal-status { font-size:12px; font-weight:600; padding:3px 10px; border-radius:999px; white-space:nowrap; }
+.cal-scheduled { background:#e8eef5; color:var(--muted); }
+.cal-review { background:#fff4d6; color:var(--warn); }
+.cal-billable { background:#e3effb; color:var(--accent); }
+.cal-draft, .cal-awaiting, .cal-invoiced, .cal-partial, .cal-zero, .cal-legacy, .cal-inactive { background:#e4e8ee; color:#415062; }
+.cal-paid { background:#e5f3ea; color:var(--ok); }
+.cal-overdue { background:#f9e7e7; color:#8a3030; }
+.cal-skipped, .cal-missing { background:#f1f3f6; color:var(--muted); border:1px dashed #b9c4d1; }
+
+.cal-foot { margin-top:18px; }
+
+/* M10-007 — the compact seven-day week editor, shown inside one Week-view card.
+   Only the card being edited carries the form; everything else stays read-only. */
+.cal-editbtn { font-weight:600; }
+.cal-cancel { color:var(--muted); font-weight:600; }
+.cal-editor { border-top:1px solid var(--line); margin-top:10px; padding-top:8px; }
+.cal-editor h3 { margin:6px 0 2px; font-size:17px; }
+.cal-editgrid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:8px; margin:12px 0; }
+.cal-editrow { border:1px solid var(--line); border-radius:9px; background:#fff; margin:0;
+  min-width:0; padding:8px; display:grid; gap:5px; align-content:start; }
+.cal-editrow[hidden] { display:none; }
+.cal-editrow legend { padding:0 4px; font-size:13px; }
+.cal-editrow label { margin:0; font-size:12px; font-weight:600; color:var(--muted); }
+.cal-editrow input { width:100%; min-width:0; box-sizing:border-box; padding:7px; font-size:15px; }
+.cal-editrow .errorlist { color:#8a3030; font-size:12px; margin:0; padding-left:16px; }
+.cal-editwhy { display:grid; gap:5px; }
+.cal-editwhy[hidden] { display:none; }
+.cal-editrow.changed { background:#eef7ff; box-shadow:inset 0 0 0 2px var(--accent); }
+.cal-editbtn:focus-visible, .cal-editor input:focus-visible, .cal-editor button:focus-visible,
+.cal-leave button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+.cal-editor-foot { border-top:1px solid var(--line); padding-top:8px; }
+.cal-editor-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+.cal-leave { border:1px solid #d8b76a; border-radius:10px; background:#fff4d6; padding:16px; margin:auto; max-width:min(32rem,85vw); }
+.cal-leave::backdrop { background:rgba(12,31,52,.42); }
+.cal-leave p { margin:4px 0; }
+
+@media (max-width:900px) {
+  .cal-editgrid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+
+@media (max-width:680px) {
+  .cal-cell { padding:6px 2px; min-height:56px; align-items:center; text-align:center; }
+  .cal-cell strong { font-size:11px; }
+  .cal-cell small { font-size:10px; max-width:100%; overflow-wrap:anywhere; }
+  .cal-dow { font-size:10px; padding:4px 2px; }
+  .cal-filters select { min-width:100%; }
+  .cal-head, .cal-nav { gap:10px; }
+  .cal-editgrid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .cal-editor-actions { gap:8px; }
+}

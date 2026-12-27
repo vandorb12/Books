@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Books · First walkthrough</title>
+<style>
+*{box-sizing:border-box} body{background:#f4f7fa;color:#192d41;font:16px/1.55 system-ui;margin:0}
+main{max-width:760px;margin:2rem auto;padding:0 1rem 3rem} h1{font-size:clamp(1.8rem,6vw,2.5rem);line-height:1.15;letter-spacing:-.035em;margin:.7rem 0}
+a{color:#075897} small{font-weight:650;color:#215e86} section{background:white;border:1px solid #cfdfec;border-radius:14px;margin:1rem 0;padding:1rem 1.3rem}
+label{display:flex;gap:.8rem;padding:1rem 0;cursor:pointer}label+label{border-top:1px solid #dee7ef}input{width:1.35rem;height:1.35rem;flex:none;accent-color:#116c58}
+strong{display:block;margin-bottom:.28rem}label:has(:checked) strong{color:#116c58}
+aside{background:#e3f0fb;padding:1rem;border-radius:10px}h2{font-size:1.15rem;margin:.25rem 0}code{overflow-wrap:anywhere}progress{width:100%;accent-color:#116c58}
+@media print{section,label{break-inside:avoid} main{margin:0}}
+</style>
+<main>
+<small>BOOKS &nbsp; / &nbsp; OWNER WALKTHROUGH</small>
+<h1>Try a week of billing</h1>
+<p>Allow about 10 minutes. Keep this checklist beside the app. Use invented information only. Checks stay in this tab for this session.</p>
+<aside><b>Start here on Windows.</b> Double-click <b>Try Books.cmd</b> in this folder. Leave the console open. When the browser opens, copy the temporary username and password from the console. If the browser stays closed, use the printed address. Each launch creates a fresh sample.</aside>
+<section>
+<h2>First, look around</h2>
+<label><input type="checkbox"><span><strong>1. Find work you can still bill</strong>On Overview, expand View weeks under Continue draft. Look for April 20 and 27, 2026. Those 80 hours belong to the draft. Bill confirmed work should show a separate 40 hours available. Open the draft, then choose Books to return home.</span></label>
+<label><input type="checkbox"><span><strong>2. Check what the client owes</strong>Open Reports and choose “Who owes me money?” Set Date range to April 1–30, 2026. Choose Apply scope. Expect $4,000.<br><br>Switch to Cutoff date and apply May 10, 2026. The $150 payment leaves $3,850. Return to Reports and choose “Do the books balance?” Check that May 10 stayed selected.<br><br>A shortcut changes the dates, the cards keep them. Stay on the trial balance, choose Date range and set April 1 through June 30, 2026 explicitly, then Apply scope. At a June gap choose “Open the reconcile page for these dates”, check the prefilled dates, and use the return link to the same dated report without saving. Changing dates fixes nothing. On a phone, scroll a wide table sideways.</span></label>
+<label><input type="checkbox"><span><strong>3. Try a reminder</strong>Return to Books. Snooze an item. Does it stay visible with a return time? Choose Undo snooze. No email goes out.</span></label>
+</section>
+<section>
+<h2>Now try changing something</h2>
+<label><input type="checkbox"><span><strong>4. Try Help without losing your work</strong>Open the Review address printed in the console, in the same browser. Choose May 12, 2026. Enter Vacation, −2 hours (type a minus sign and 2) and the note Left early. Expect 38 hours. Open Help, then close with Escape or Close. Check that your entries stayed put.</span></label>
+<label><input type="checkbox"><span><strong>5. Confirm, then correct a mistake</strong>Save the change and confirm 38 hours. Open the Calendar address printed in the console to see May 11–17. Check that Tuesday shows 6 hours and the week totals 38. Choose Open week review. Under “Need to change the hours?” enter “Only one hour off” and choose Change confirmed hours. Add 1 hour on May 12 under Other, then confirm 39. Check Saved adjustments and History. Return to the same calendar week and check that Tuesday now shows 7 hours.</span></label>
+<label><input type="checkbox"><span><strong>6. Find your own answer</strong>Choose Help → Search both manuals. Try “where did my hours go”, “who owes me money” and “restore backup”. Return to Books and open Bookkeeping → Review month. Can you tell what would stop a review? You can leave it unsigned.</span></label>
+</section>
+<p id="count" aria-live="polite"></p><progress max="6" value="0" aria-label="Walkthrough progress"></progress>
+<p><b>Before stopping</b>, note anything confusing, surprising or missing. Tell me the step number, what you expected and what happened. If it all worked, say so. No real documents or login details needed.</p>
+<p><b>Finish</b> by pressing Ctrl+C in the console. The temporary book is discarded. This exercise does not approve a release or change a real book.</p>
+<a href="docs/manuals/Books.html">Searchable manuals</a> · <a href="docs/manuals/User.md">User guide</a> · <a href="docs/manuals/Administrator.md">Administrator guide</a>
+</main>
+<script>
+function countChecks(){
+ const done=document.querySelectorAll('input:checked').length;
+ document.querySelector('progress').value=done;
+ document.getElementById('count').textContent=done+' of 6 steps checked';
+}
+document.addEventListener('change',countChecks);
+countChecks();
+</script>
+</html>

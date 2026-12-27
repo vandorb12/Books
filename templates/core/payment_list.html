@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Payments{% endblock %}
+{% block content %}
+<h1>Payments</h1>
+<p class="muted">Recorded client money. A pending payment is evidence only — it never reduces an invoice balance until the receipt date and receiving account are confirmed.</p>
+<p><a class="btn" href="{% url 'payment_record' %}">Record a payment</a> <a class="btn secondary" href="{% url 'receipt_review_queue' %}">Review ledger splits</a></p>
+
+{% if rows %}
+<table>
+  <thead><tr><th>Client</th><th>Amount</th><th>Status</th><th>Received on</th><th>Account</th><th>Applied</th><th>Available</th><th></th></tr></thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td>{{ row.payment.client.name }}</td>
+      <td>${{ row.payment.amount_cents|cents }}</td>
+      <td>
+        {% if row.payment.status == 'received' %}<span class="badge">Received</span>
+        {% elif row.payment.status == 'reversed' %}<span class="badge off">Reversed</span>
+        {% else %}<span class="badge off">Pending</span>{% endif %}
+        {% if row.payment.needs_review %}<span class="badge off">Needs review</span>{% endif %}
+      </td>
+      <td>{{ row.payment.received_on|default:"—" }}</td>
+      <td>{{ row.payment.destination_account.name|default:"—" }}</td>
+      <td>${{ row.payment.consumed_cents|cents }}</td>
+      <td>${{ row.available_cents|cents }}</td>
+      <td><a href="{% url 'payment_detail' row.payment.pk %}">Open</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">No payments recorded yet.</p>{% endif %}
+
+<p style="margin-top:24px;"><a href="{% url 'receivables' %}">← Receivables</a></p>
+{% endblock %}

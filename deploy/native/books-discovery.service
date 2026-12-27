@@ -1,0 +1,19 @@
+[Unit]
+Description=Optional Books local name
+After=books.service
+BindsTo=books.service
+PartOf=books.service
+
+[Service]
+User=books
+Group=books
+ExecStart=/usr/bin/python3.12 -I -B /opt/books/discovery.py
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+InaccessiblePaths=-/var/lib/books -/var/lib/books-ca -/var/lib/books-init -/var/lib/books-network
+
+[Install]
+WantedBy=books.service

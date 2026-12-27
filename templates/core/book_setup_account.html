@@ -1,0 +1,61 @@
+{# M13-005 slice A step 6 partial (DEC-ONBOARD-007): one optional payment account by nickname, type and business or personal ownership. No bank connection, credentials, account number or opening balance; opening balances stay with the existing Accounts review. #}
+{% if account.problem %}
+<p class="caution" role="alert">The payment account saved earlier in this guide is no longer
+  active in this book. Books did not change or reuse it. Choose a current
+  account from the menu, add a new one, or use Back to review earlier steps;
+  the existing <a href="{{ account.accounts_url }}">Accounts</a> page keeps
+  the deactivated record and its history.</p>
+{% endif %}
+{% if account.saved %}
+<p class="muted">Payment account saved: {{ account.saved.account_name }}
+  · {{ account.saved.account_type_label }} · {{ account.saved.ownership_label }}.
+  Saving again here never rewrites that account or any balance or history.</p>
+{% endif %}
+{% if account.skipped %}
+<p class="muted">This step was skipped earlier. Saving now records one payment
+  account; nothing from the skip needs to be undone.</p>
+{% endif %}
+<form method="post" id="guide-step-form" data-guide-step="payment_account">{% csrf_token %}
+  <input type="hidden" name="revision" value="{{ revision }}">
+  <p>{{ step_form.account_choice.label_tag }}{{ step_form.account_choice }}
+    {% for error in step_form.account_choice.errors %}<span class="error" role="alert">{{ error }}</span>{% endfor %}
+    {% for error in step_form.non_field_errors %}<span class="error" role="alert">{{ error }}</span>{% endfor %}
+    <span class="muted">Books only records where payments usually arrive. No
+      bank connection, login, account number or balance is asked for, and
+      nothing is posted.</span></p>
+  <div class="card" aria-label="Or add an account">
+    <h3>Or add an account by nickname</h3>
+    <p>{{ step_form.new_account_name.label_tag }}{{ step_form.new_account_name }}
+      <span class="muted">{{ step_form.new_account_name.help_text }}</span>
+      {% for error in step_form.new_account_name.errors %}<span class="error" role="alert">{{ error }}</span>{% endfor %}</p>
+    <p>{{ step_form.account_type.label_tag }}{{ step_form.account_type }}
+      {% for error in step_form.account_type.errors %}<span class="error" role="alert">{{ error }}</span>{% endfor %}</p>
+    <p><strong>{{ step_form.ownership.label }}</strong>
+      {{ step_form.ownership }}
+      {% for error in step_form.ownership.errors %}<span class="error" role="alert">{{ error }}</span>{% endfor %}
+      <span class="muted">Business: the account is the business's. Personal:
+        a personal account; payments to it are reviewed as owner funding,
+        never automatic income.</span></p>
+  </div>
+  {% if account.accounts %}
+  <div class="card" aria-label="Accounts already in this book">
+    <h3>Accounts already in this book</h3>
+    <ul>
+      {% for item in account.accounts %}
+      <li>{{ item.name }} · {{ item.type_label }} · {{ item.ownership_label }}</li>
+      {% endfor %}
+    </ul>
+    <p class="muted">Opening balances are reviewed separately, and unknown
+      balances stay unknown. <a href="{{ account.accounts_url }}" target="_blank" rel="noopener">Open Accounts in another tab</a>
+      to review or change an account and its evidence.</p>
+  </div>
+  {% endif %}
+  <div class="row">
+    {% if show_continue %}<button class="btn" type="submit" name="action" value="continue">Continue</button>{% endif %}
+    {% if show_back %}<button class="btn secondary" type="submit" name="action" value="back" formnovalidate>Back</button>{% endif %}
+    {% if not account.saved %}<button class="btn secondary" type="submit" name="action" value="skip" formnovalidate>Skip for now</button>{% endif %}
+    <button class="btn secondary" type="submit" name="action" value="exit">Save and exit</button>
+  </div>
+</form>
+<p class="help">Continue saves one payment account. Skip for now creates
+  nothing; you can add the account later from Accounts any time.</p>

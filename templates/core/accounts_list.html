@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Financial accounts</h1>
+<div class="card">
+  <p><a class="btn" href="{% url 'account_create' %}">+ Add account</a></p>
+  <table>
+    <tr><th>Name</th><th>Type</th><th>Ownership</th><th>Institution</th><th>Last 4</th><th>Status</th><th>Actions</th></tr>
+    {% for a in accounts %}
+    <tr class="{% if not a.is_active %}inactive{% endif %}">
+      <td>{{ a.name }}</td>
+      <td>{{ a.get_account_type_display }}</td>
+      <td>{{ a.get_ownership_display }}</td>
+      <td>{{ a.institution|default:"—" }}</td>
+      <td>{{ a.last4|default:"—" }}</td>
+      <td>{% if a.is_active %}<span class="badge">active</span>{% else %}<span class="badge off">inactive</span>{% endif %}</td>
+      <td>
+        <a href="{% url 'account_update' a.pk %}">Edit</a> ·
+        <form method="post" action="{% url 'account_toggle' a.pk %}" style="display:inline">
+          {% csrf_token %}<input type="hidden" name="toggle" value="1">
+          {% if a.is_active %}<button class="btn secondary" type="submit" style="padding:3px 10px;font-size:12px">Deactivate</button>{% else %}<button class="btn secondary" type="submit" style="padding:3px 10px;font-size:12px">Reactivate</button>{% endif %}
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p><a class="btn secondary" href="{% url 'statement_import_stage' %}">Stage a statement CSV</a></p>
+  <p class="help">Each real card is a separate tracked account. Statement checkpoints, import registration, and reconciliation continue in M6.</p>
+</div>
+{% endblock %}

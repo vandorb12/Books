@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Correct a historical expense — {{ account.name }}{% endblock %}
+{% block content %}
+<h1>Correct one reviewed historical expense — {{ account.name }}</h1>
+
+{% if refusals %}
+<div class="card">
+  <h2 style="margin-top:0;">This correction was refused before anything was recorded</h2>
+  <ul class="errorlist">
+    {% for error in refusals %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+  <p class="muted">Nothing was corrected, posted or bridged. Fix the details and preview again.</p>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2 style="margin-top:0;">This historical expense as it stands now</h2>
+  <p><strong>${{ history.recorded_amount_cents|cents }} {{ account.currency }}</strong> on
+     {{ history.economic_date|date:"Y-m-d" }}, reviewed in batch <code>{{ history.batch_key }}</code>,
+     under event <code>{{ history.event_key }}</code>, currently posting revision
+     {{ history.revision|default:"—" }} (journal entry {{ history.entry_id|default:"—" }}, opening bridge
+     entry {{ history.bridge_entry_id|default:"none needed" }}).</p>
+  <table>
+    <thead><tr><th>Reviewed split of this purchase</th><th>What the batch reviewed</th><th>What stands now</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>Business part — expense category {{ history.expense_ledger_code|default:"—" }}</td>
+        <td>${{ history.original_business_cents|cents }} ({{ history.original_expense_ledger_code|default:"—" }})</td>
+        <td>${{ history.business_cents|cents }}</td>
+      </tr>
+      <tr>
+        <td>Personal part</td>
+        <td>${{ history.original_personal_cents|cents }}</td>
+        <td>${{ history.personal_cents|cents }}</td>
+      </tr>
+      <tr>
+        <td>Use</td>
+        <td>{{ history.original_classification }}</td>
+        <td>{{ history.classification }}</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="muted">Originally reviewed by {{ history.original_reviewed_by }}. Register movement
+     {{ history.movement_id }}, capture <code>{{ history.capture_token }}</code>. Statement rows attached to
+     the posting: {% for ref in history.statement_refs %}<code>{{ ref }}</code> {% endfor %}</p>
+
+  {% if history.corrections %}
+  <h3>Reviewed corrections recorded against this expense</h3>
+  {% for correction in history.corrections %}
+  <div class="card" style="background:#fbfcfe;">
+    <p style="margin:0 0 6px;"><strong>{{ correction.previous_classification }} → {{ correction.classification }}</strong>
+      split ${{ correction.previous_business_cents|cents }} / ${{ correction.previous_personal_cents|cents }} →
+      ${{ correction.business_cents|cents }} / ${{ correction.personal_cents|cents }}
+      <span class="badge">revision {{ correction.previous_revision }} → {{ correction.revision }}</span>
+      <span class="muted">{{ correction.reviewed_on|date:"Y-m-d" }} by {{ correction.reviewer }}</span></p>
+    <p class="muted">Correction request <code>{{ correction.request_id }}</code> — journal entry
+      {{ correction.entry_id|default:"—" }}, bridge entry {{ correction.bridge_entry_id|default:"—" }};
+      expense category {{ correction.previous_expense_ledger_code|default:"none" }} →
+      {{ correction.expense_ledger_code|default:"none" }}.</p>
+    <p style="margin:0;">Why: {{ correction.reason }}</p>
+  </div>
+  {% endfor %}
+  {% else %}
+  <p class="muted">No correction has been recorded against this expense: what the batch reviewed is what
+    stands.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0;">Facts this correction never changes</h2>
+  <p>The funding account <strong>{{ account.name }}</strong>, the economic date
+     <strong>{{ item.economic_date|date:"Y-m-d" }}</strong> and the gross
+     <strong>${{ item.amount_cents|cents }} {{ item.currency }}</strong> are this item's recorded facts.
+     A historical expense correction changes the use, the exact split and the expense category only; a
+     funding or date change is refused by the reviewed seam and is not offered anywhere on this page.</p>
+</div>
+
+{% if preview %}
+<div class="card">
+  <h2 style="margin-top:0;">Preview — exactly what confirming this correction would record</h2>
+  <p>Nothing has been corrected, posted or bridged by showing this preview. It records request
+     <code>{{ preview.preview_request_id }}</code>, and confirming replays exactly this previewed
+     decision or refuses.</p>
+
+  <table>
+    <thead><tr><th></th><th>Classification</th><th>Business part</th><th>Personal part</th><th>Expense category</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>What stands now (revision {{ preview.preview_target.revision }})</td>
+        <td>{{ history.classification }}</td>
+        <td>${{ history.business_cents|cents }}</td>
+        <td>${{ history.personal_cents|cents }}</td>
+        <td>{{ history.expense_ledger_code|default:"none" }}</td>
+      </tr>
+      <tr>
+        <td><strong>What the correction proposes</strong></td>
+        <td><strong>{{ preview.preview_classification }}</strong></td>
+        <td><strong>${{ preview.preview_business_cents|cents }}</strong></td>
+        <td><strong>${{ preview.preview_personal_cents|cents }}</strong></td>
+        <td><strong>{{ preview.preview_expense_ledger.code|default:"none" }}</strong></td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="muted">The total never changes: this expense stays ${{ preview.preview_amount_cents|cents }}
+     {{ item.currency }} at its own economic date {{ preview.preview_economic_date|date:"Y-m-d" }}.</p>
+
+  <h3>The corrected journal effect on <code>{{ preview.preview_event_key }}</code></h3>
+  <p>Revision {{ preview.preview_target.revision }} (journal entry
+     {{ preview.preview_target.entry_id }}) is mirrored by a linked reversal and replaced by the
+     corrected lines, at the expense's original date. The earlier revisions stay in the journal.</p>
+  <table>
+    <thead><tr><th>Reversal line — ledger account</th><th>Direction</th><th>Amount</th></tr></thead>
+    <tbody>
+      {% for line in preview.preview_reversal_lines %}
+      <tr><td>{{ line.label }}</td><td>{{ line.direction }}</td><td>${{ line.amount_cents|cents }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th>Replacement line — ledger account</th><th>Direction</th><th>Amount</th></tr></thead>
+    <tbody>
+      {% for line in preview.preview_replacement_lines %}
+      <tr><td>{{ line.label }}</td><td>{{ line.direction }}</td><td>${{ line.amount_cents|cents }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h3>The opening bridge, and the verified anchor it keeps balanced</h3>
+  {% if preview.preview_bridge_after %}
+  <p>The bridge is recomputed against the verified checkpoint and comes out exactly as recorded — the
+     corrected event moves the funding account the same {{ preview.preview_bridge_after.lines.0.amount_cents }}
+     cents it moved before, so the verified anchor balance is unchanged:</p>
+  <table>
+    <thead><tr><th>Bridge line — ledger account</th><th>Direction</th><th>Amount</th></tr></thead>
+    <tbody>
+      {% for line in preview.preview_bridge_after.lines %}
+      <tr><td>{{ line.label }}</td><td>{{ line.direction }}</td><td>${{ line.amount_cents|cents }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">The bridge is balance-only: it is not income and not expense. Bridge dated
+     {{ preview.preview_bridge_after.economic_date }}; recorded bridge dated
+     {{ preview.preview_bridge_before.economic_date }}.</p>
+  {% else %}
+  <p class="muted">The corrected lines do not move this account's balance at the anchor, so no bridge
+     change is needed.</p>
+  {% endif %}
+  <p>Verified checkpoint this correction must keep balanced: closing <strong>{{ preview.preview_checkpoint.closing_date }}</strong>
+     at <strong>${{ preview.preview_checkpoint.closing_balance_cents|cents }} {{ account.currency }}</strong>
+     (revision {{ preview.preview_checkpoint.revision }}); the batch preserved anchor revision
+     {{ preview.preview_batch_anchor.revision }} closing {{ preview.preview_batch_anchor.anchor_date }} at
+     ${{ preview.preview_batch_anchor.closing_balance_cents|cents }}.</p>
+
+  <h3>Recorded refunds and issued billing guard this split</h3>
+  <p>Recorded refunds against this expense: ${{ preview.preview_refunded_cents.0|cents }} total
+     ({{ preview.preview_refunded_cents.1|cents }} business, {{ preview.preview_refunded_cents.2|cents }} personal);
+     still unrefunded after the corrected split: ${{ preview.preview_remaining_cents.0|cents }}
+     ({{ preview.preview_remaining_cents.1|cents }} business, {{ preview.preview_remaining_cents.2|cents }} personal).
+     A corrected split below recorded refunds, or a category change while a business refund stands, is
+     refused here, never adjusted.</p>
+
+  <h3>Periods this correction touches</h3>
+  <p>{{ preview.preview_period.from|date:"Y-m-d" }} .. {{ preview.preview_period.to|date:"Y-m-d" }}
+     {% if preview.preview_period.needs_recheck %}— reconciled periods would move to Needs Recheck{% else %}— no reconciled period is affected{% endif %}.</p>
+  {% if preview.preview_reconciliations %}
+  <table>
+    <thead><tr><th>Account</th><th>Period</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for row in preview.preview_reconciliations %}
+      <tr><td>{{ row.account }}</td><td>{{ row.period_start|date:"Y-m-d" }} .. {{ row.period_end|date:"Y-m-d" }}</td><td>{{ row.status }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  <form method="post" action="{% url 'historical_expense_correction_confirm' account.pk item.pk %}">
+    {% csrf_token %}
+    <input type="hidden" name="classification" value="{{ preview.confirm_fields.classification }}">
+    <input type="hidden" name="expense_ledger" value="{{ preview.confirm_fields.expense_ledger }}">
+    <input type="hidden" name="business_amount" value="{{ preview.confirm_fields.business_amount }}">
+    <input type="hidden" name="personal_amount" value="{{ preview.confirm_fields.personal_amount }}">
+    <input type="hidden" name="reason" value="{{ preview.confirm_fields.reason }}">
+    <input type="hidden" name="preview_token" value="{{ preview.preview_token }}">
+    <div class="row">
+      <button class="btn" type="submit">Confirm and record this correction</button>
+      <a class="btn secondary" href="{% url 'historical_expense_correction' account.pk item.pk %}">Cancel — go back</a>
+    </div>
+  </form>
+  <p class="muted">Confirming records the corrected event, its corrected bridge, the period impacts and the
+     durable correction row together, or none of them. Confirming the same correction again records nothing
+     new. The signed preview token binds this preview to you, to this expense and to the exact reviewed
+     amounts shown above.</p>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2 style="margin-top:0;">State the corrected use, split and category</h2>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <div class="row">
+      <button class="btn" type="submit">Preview the exact correction</button>
+      <a class="btn secondary" href="{% url 'historical_backfill_history' account.pk %}">Cancel — back to the history</a>
+    </div>
+  </form>
+  <p class="muted">This page states only the corrected use, the exact business/personal split and the
+     expense category. It never lets you name a journal line, a revision, an event key or the anchor: the
+     reviewed correction seam derives the reversal, the replacement, the corrected bridge and the durable
+     correction record itself. Previewing writes nothing; only confirming reaches the ledger, once.</p>
+</div>
+{% endblock %}

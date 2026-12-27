@@ -1,0 +1,371 @@
+{% extends "base.html" %}
+{% block title %}{{ account.name }} statement reconciliation{% endblock %}
+{% block content %}
+<h1>{{ account.name }} — statement reconciliation</h1>
+<p class="help">
+  <a href="{% url 'account_list' %}">Accounts</a>
+  · <a href="{% url 'account_register' account.pk %}">{{ account.name }} register</a>
+  · <a href="{% url 'account_coverage' account.pk %}">{{ account.name }} coverage</a>
+  · <a href="{% url 'statement_import_list' %}">Staged statement imports</a>
+  · <a href="{% url 'journal' %}">Journal</a>
+</p>
+
+{% if return_url %}
+<div class="caution" data-report-return="1">
+  <strong>Opened from a report coverage notice.</strong>
+  {% if linked_period_start and linked_period_end %}The period fields below are prefilled with {{ linked_period_start }} to {{ linked_period_end }}; review them and type the statement balance yourself.{% endif %}
+  Opening this link reconciled, posted and changed nothing.
+  <a href="{{ return_url }}">Return to the report with its dates unchanged</a>
+</div>
+{% endif %}
+
+<div class="card">
+  <table>
+    <tr><th>Account</th><td>{{ account.name }} · {{ account.account_type }} ({{ balance_noun }}, {{ account.currency }})</td></tr>
+    <tr><th>Verified opening anchor</th>
+      <td>
+        {% if checkpoint.verified %}
+          checkpoint revision {{ checkpoint.revision }} · closing {{ checkpoint.closing_date }} · ${{ checkpoint.closing_balance }}
+          <span class="help">reviewed by {{ checkpoint.reviewer|default:"—" }}{% if checkpoint.source_ref %} · source {{ checkpoint.source_ref }}{% endif %}</span>
+        {% elif checkpoint %}
+          <span class="badge off">No verified checkpoint at revision {{ checkpoint.revision }}</span>
+          <p class="help">The newest opening revision on this account is not a usable checkpoint, so no opening balance is assumed here. Reanchor the opening before reconciling a period.</p>
+        {% else %}
+          <span class="badge off">No opening lineage yet</span>
+          <p class="help">This account has no opening checkpoint, so a period cannot be reconciled against an opening balance yet.</p>
+        {% endif %}
+      </td></tr>
+    {% if checkpoint.verified %}
+    <tr><th>A forward period can start</th><td>{{ checkpoint.next_start }} (the day after the verified closing date), or the day after one already reviewed period that bridges the gap.</td></tr>
+    {% endif %}
+  </table>
+  <p class="help">Balances are read in this account's own direction: {{ balance_noun }}. A negative closing balance — an overdrawn cash account or a card credit — is a valid statement fact and is never refused. Confirming a statement review records the reviewed facts without posting to the ledger.</p>
+</div>
+
+<div class="card">
+  <h2>Protected statement evidence ({{ evidence_rows|length }} shown)</h2>
+  <table>
+    <tr><th>Saved</th><th>File</th><th>Bytes</th><th>SHA-256</th><th>By</th><th>Evidence id</th><th></th></tr>
+    {% for entry in evidence_rows %}
+    <tr>
+      <td>{{ entry.created_at|date:"Y-m-d H:i" }}</td>
+      <td>{{ entry.filename }}</td>
+      <td>{{ entry.byte_length }}</td>
+      <td><span class="help">{{ entry.file_sha256|slice:":16" }}…</span></td>
+      <td>{{ entry.actor }}</td>
+      <td><span class="help">{{ entry.evidence_id }}</span></td>
+      <td><a href="{% url 'statement_reconciliation_evidence' account.pk entry.evidence_id %}">Open the original</a></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="7">No statement file is preserved for this account yet. Upload one below, then preview a period against it.</td></tr>
+    {% endfor %}
+  </table>
+  {% if evidence_truncated %}
+  <p class="help">The newest {{ evidence_rows|length }} files are shown; older evidence is preserved and reachable by its evidence id.</p>
+  {% endif %}
+  <h2>Save a statement PDF for this account</h2>
+  <p class="help">This preserves the file exactly as the institution issued it, under the app's protected storage. It never overwrites or edits a saved file, and it reconciles nothing: no period, no ledger entry.</p>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ upload_form.as_p }}
+    <p class="row">
+      <button class="btn" type="submit" name="action" value="{{ action_upload }}">Save statement PDF</button>
+    </p>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Reviewed periods ({{ period_rows|length }} shown)</h2>
+  <table>
+    <tr><th>Period</th><th>Stored status</th><th>Effective status (derived, reads only)</th><th>Reviews</th><th>Latest review</th><th>Checkpoint id</th><th></th></tr>
+    {% for period in period_rows %}
+    <tr{% if period.locked %} class="inactive"{% endif %}>
+      <td>{{ period.period_start }} → {{ period.period_end }}</td>
+      <td>{{ period.status_label }}{% if period.locked %} <span class="badge off">locked</span>{% endif %}</td>
+      <td>
+        {% if period.effective_status == "current" %}<span class="badge">lineage intact</span>
+        {% elif period.effective_status == "stale" %}<span class="badge off">stale — review needed</span>
+        {% elif period.effective_status == "needs_recheck" %}<span class="badge off">needs recheck</span>
+        {% elif period.effective_status == "locked" %}<span class="badge off">locked — unchanged</span>
+        {% else %}{{ period.effective_label }}{% endif %}
+        {% if period.lineage_kind == "historical" %} <span class="badge">reconstruction</span>{% endif %}
+        {% if period.stale_reason %}<p class="help">{{ period.stale_reason }}</p>{% endif %}
+      </td>
+      <td>{{ period.review_count }}</td>
+      <td>
+        {% if period.latest_revision %}
+          revision {{ period.latest_revision }} · {{ period.latest_reviewer }} · {{ period.latest_reviewed_at|date:"Y-m-d H:i" }}
+        {% else %}—{% endif %}
+      </td>
+      <td>{{ period.reconciliation_id }}</td>
+      <td>
+        {% if not period.locked %}<a href="{% url 'account_reconcile' account.pk %}?period_start={{ period.period_start|date:'Y-m-d' }}&amp;period_end={{ period.period_end|date:'Y-m-d' }}&amp;recheck_of={{ period.reconciliation_id }}#period-{{ period.reconciliation_id }}">Review this checkpoint</a>{% endif %}
+        <a href="{% url 'account_reconcile_history' account.pk period.reconciliation_id %}">Review history</a>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="7">No period of this account has been reconciled yet. Type the statement facts below and preview.</td></tr>
+    {% endfor %}
+  </table>
+  {% if periods_truncated %}
+  <p class="help">The {{ period_rows|length }} earliest periods are shown; every period keeps its stable id.</p>
+  {% endif %}
+  <p class="help">A period marked <strong>Needs Recheck</strong> keeps its prior review: a recheck records a new revision, it never replaces the one you already reviewed. A formally locked period blocks corrections and is never merged silently.</p>
+  <p class="help">The <strong>stored status</strong> is the recorded fact. The <strong>effective status</strong> is derived from the current checkpoint and review lineage. A stale period may require its earlier reviews or opening checkpoint to be resolved first; some changes do not yet have a guided recheck. A period marked <strong>reconstruction</strong> restates earlier history against the verified checkpoint; it is never counted as verified forward coverage.</p>
+</div>
+
+<div class="card">
+  <h2>Read one statement off the page</h2>
+  {% if linked_period_start and linked_period_end %}
+  <p class="help">Type what the statement itself says. The period dates above were prefilled from the report link and can be changed; the statement balance is never prefilled. Nothing here is reconciled until you preview and then explicitly confirm.</p>
+  {% else %}
+  <p class="help">Type what the statement itself says. Nothing here is prefilled from a register, a report or an earlier period, and the preview writes nothing: it only reads the account's registered movements and reports what they add up to.</p>
+  {% endif %}
+  <form method="post">
+    {% csrf_token %}
+    {% if reconcile_form.non_field_errors %}<ul class="errorlist">{{ reconcile_form.non_field_errors }}</ul>{% endif %}
+    {{ reconcile_form.as_p }}
+    <p class="row">
+      <button class="btn" type="submit" name="action" value="{{ action_preview }}">Preview this period (reads only)</button>
+    </p>
+  </form>
+</div>
+
+{% if preview %}
+<div class="card">
+  <h2>Preview of {{ preview.period_start }} → {{ preview.period_end }} — nothing was written</h2>
+  <table>
+    <tr><th>Opening balance</th><td>{% if equation.opening is not None %}${{ equation.opening }}{% else %}not established{% endif %}</td></tr>
+    <tr><th>Registered movements</th><td>{{ preview.movement_count }} · signed total {{ equation.movements }}</td></tr>
+    <tr><th>Computed closing balance</th><td>{% if equation.computed is not None %}${{ equation.computed }}{% else %}not established{% endif %}</td></tr>
+    <tr><th>Statement closing balance you typed</th><td>${{ equation.statement }}</td></tr>
+    <tr><th>Variance</th>
+      <td>
+        {% if equation.variance is not None %}
+          {{ equation.variance }}
+          {% if preview.arithmetic_match %}<span class="badge">matches exactly</span>{% else %}<span class="badge off">does not match</span>{% endif %}
+        {% else %}—{% endif %}
+      </td></tr>
+  </table>
+  <p class="help">The equation is opening balance + every signed movement = computed closing balance. The typed statement balance is compared with it and is never adjusted to fit it. A difference is reported, not repaired.</p>
+  {% if preview.checkpoint %}
+  <p class="help">The opening balance came from checkpoint revision {{ preview.checkpoint.revision }} closing {{ preview.checkpoint.closing_date }} at ${{ preview.checkpoint.closing_display }} (reviewed by {{ preview.checkpoint.reviewer|default:"—" }}{% if preview.checkpoint.source_ref %}, source {{ preview.checkpoint.source_ref }}{% endif %}).</p>
+  {% endif %}
+  {% if preview.historical %}
+  <p class="help">Historical reconstruction: the opening balance you reviewed for this earlier period is ${{ preview.historical.opening_display }}, restated backwards from checkpoint revision {{ preview.historical.root_revision }} closing {{ preview.historical.root_closing_date }}.</p>
+  {% endif %}
+  {% if preview.prior_review %}
+  <p class="help">This period starts later than the day after the verified checkpoint, so it opens from reviewed period {{ preview.prior_review.reconciliation_id }} (review {{ preview.prior_review.review_id }} revision {{ preview.prior_review.review_revision }}), which closes {{ preview.prior_review.period_end }} at ${{ preview.prior_review.closing_display }}.</p>
+  {% endif %}
+  {% if preview.recheck %}
+  <p class="help">Recheck of checkpoint {{ preview.recheck.reconciliation_id }} ({{ preview.recheck.period_start }} → {{ preview.recheck.period_end }}, status {{ preview.recheck.prior_status }}) at its latest review revision {{ preview.recheck.prior_review_revision }}; {{ preview.recheck.impact_count }} recorded correction impact(s) touch these dates and are carried into this review.</p>
+  {% if preview.recheck.recorded_checkpoint %}
+  <table>
+    <tr><th>Opening checkpoint</th><th>Revision</th><th>Closing date</th><th>Closing balance</th><th>Source</th></tr>
+    <tr>
+      <th>Saved — the review was taken against</th>
+      <td>rev {{ preview.recheck.recorded_checkpoint.revision }}</td>
+      <td>{{ preview.recheck.recorded_checkpoint.closing_date }}</td>
+      <td>{% if preview.recheck.recorded_checkpoint.closing_display is not None %}${{ preview.recheck.recorded_checkpoint.closing_display }}{% else %}—{% endif %}</td>
+      <td>{{ preview.recheck.recorded_checkpoint.source_ref|default:"—" }}</td>
+    </tr>
+    <tr>
+      <th>Current — standing now</th>
+      <td>rev {{ preview.recheck.current_checkpoint.revision }}</td>
+      <td>{{ preview.recheck.current_checkpoint.closing_date }}</td>
+      <td>{% if preview.recheck.current_checkpoint.closing_display is not None %}${{ preview.recheck.current_checkpoint.closing_display }}{% else %}—{% endif %}</td>
+      <td>{{ preview.recheck.current_checkpoint.source_ref|default:"—" }}</td>
+    </tr>
+  </table>
+  {% if preview.recheck.current_prior_review %}
+  <p class="help">This recheck is carried back to the current verified checkpoint through reviewed period {{ preview.recheck.current_prior_review.reconciliation_id }} (review {{ preview.recheck.current_prior_review.review_id }} revision {{ preview.recheck.current_prior_review.review_revision }}), which closes {{ preview.recheck.current_prior_review.period_end }}{% if preview.recheck.current_prior_review.closing_display is not None %} at ${{ preview.recheck.current_prior_review.closing_display }}{% endif %}.</p>
+  {% endif %}
+  <p class="help">A recheck reconfirms only this exact opening the preview resolves to. A verified root that moved to a later date, or history this preview does not resolve, is not recovered here: it stays reported as it is and needs its own reviewed correction.</p>
+  {% elif preview.recheck.superseded_head %}
+  <table>
+    <tr><th>Remainder recheck</th><th>Dates</th><th>How they are handled</th></tr>
+    <tr>
+      <th>Stored period — as originally reviewed</th>
+      <td>{{ preview.recheck.period_start }} → {{ preview.recheck.period_end }}</td>
+      <td>its earlier reviews stay in the history, byte-for-byte</td>
+    </tr>
+    <tr>
+      <th>First days — now covered by the verified checkpoint</th>
+      <td>{{ preview.recheck.superseded_head.start }} → {{ preview.recheck.superseded_head.end }}</td>
+      <td>inside the checkpoint's own verified closing balance; never re-counted here</td>
+    </tr>
+    <tr>
+      <th>Reviewed remainder — this preview</th>
+      <td>{{ preview.period_start }} → {{ preview.period_end }}</td>
+      <td>confirming amends this checkpoint to these dates through the recorded review</td>
+    </tr>
+  </table>
+  {% if preview.recheck.current_checkpoint %}
+  <p class="help">The checkpoint standing now is revision {{ preview.recheck.current_checkpoint.revision }} closing {{ preview.recheck.current_checkpoint.closing_date }}{% if preview.recheck.current_checkpoint.closing_display is not None %} at ${{ preview.recheck.current_checkpoint.closing_display }}{% endif %} (source {{ preview.recheck.current_checkpoint.source_ref|default:"—" }}); its verified statement covers the stored period's first days through its closing date inclusive.</p>
+  {% endif %}
+  <p class="help">This recheck reviews only the remaining dates: confirming appends a new review revision and amends the checkpoint's start to the remainder as one recorded, auditable action. The earlier review snapshots are never edited and stay visible in the review history beside the superseded dates.</p>
+  {% elif preview.recheck.prior_review %}
+  <table>
+    <tr><th>Predecessor review</th><th>Checkpoint</th><th>Review id</th><th>Revision</th><th>Closes</th><th>Closing balance</th></tr>
+    <tr>
+      <th>Saved — the review was taken against</th>
+      <td>period {{ preview.recheck.prior_review.reconciliation_id }}</td>
+      <td>{{ preview.recheck.prior_review.review_id }}</td>
+      <td>rev {{ preview.recheck.prior_review.review_revision }}</td>
+      <td>{{ preview.recheck.prior_review.period_end }}</td>
+      <td>{% if preview.recheck.prior_review.closing_display is not None %}${{ preview.recheck.prior_review.closing_display }}{% else %}—{% endif %}</td>
+    </tr>
+    <tr>
+      <th>Current — this preview resolves to</th>
+      <td>period {{ preview.recheck.current_prior_review.reconciliation_id }}</td>
+      <td>{{ preview.recheck.current_prior_review.review_id }}</td>
+      <td>rev {{ preview.recheck.current_prior_review.review_revision }}</td>
+      <td>{{ preview.recheck.current_prior_review.period_end }}</td>
+      <td>{% if preview.recheck.current_prior_review.closing_display is not None %}${{ preview.recheck.current_prior_review.closing_display }}{% else %}—{% endif %}</td>
+    </tr>
+  </table>
+  <p class="help">A recheck reconfirms only this exact predecessor lineage the preview resolves to. A predecessor whose replacement this preview does not resolve is not recovered here: it stays reported as it is and needs its own reviewed correction.</p>
+  {% endif %}
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Every movement the preview counted</h2>
+  <table>
+    <tr><th>Statement date</th><th>Amount</th><th>Description</th><th>Source lineage</th><th>Corroborated by</th><th>Row decision</th><th>Counted</th></tr>
+    {% for movement in movements %}
+    <tr{% if not movement.counted %} class="inactive"{% endif %}>
+      <td>{{ movement.statement_date }}</td>
+      <td>{{ movement.amount_display }}</td>
+      <td>{{ movement.description|default:"—" }}</td>
+      <td>{{ movement.source_lineage }} <span class="help">(movement {{ movement.movement_id }}, import row {{ movement.original_row_id }} of {{ movement.original_import_id }})</span></td>
+      <td>{{ movement.corroboration_count }}{% if movement.corroboration_row_ids %} <span class="help">row(s) {{ movement.corroboration_row_ids|join:", " }}</span>{% endif %}</td>
+      <td>{{ movement.resolution_display }}</td>
+      <td>{% if movement.counted %}yes{% else %}no — see blockers{% endif %}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="7">No registered movement falls inside these bounds. A period with no movements can still be valid when the opening and closing balances are equal.</td></tr>
+    {% endfor %}
+  </table>
+  {% if movements_truncated %}
+  <p class="help">The first {{ movements|length }} movements are listed; the signed total above covers all {{ preview.movement_count }}.</p>
+  {% endif %}
+  {% if unsupported_movements %}
+  <h2>Movements this preview could not count</h2>
+  <table>
+    <tr><th>Statement date</th><th>Amount</th><th>Currency</th><th>Description</th><th>Why it is not counted</th></tr>
+    {% for movement in unsupported_movements %}
+    <tr class="inactive"><td>{{ movement.statement_date }}</td><td>{{ movement.amount_display }}</td><td>{{ movement.currency }}</td><td>{{ movement.description|default:"—" }}</td><td>{{ movement.why_not_counted }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Coverage of {{ preview.coverage_span_start }} → {{ preview.period_end }}</h2>
+  <p><strong>{% if preview.coverage_complete %}Every date in this span is covered by a named source.{% else %}This span is not fully covered by a named source.{% endif %}</strong></p>
+  <table>
+    <tr><th>Range you reviewed</th><th>Covers</th><th>Named source</th><th>Counts as coverage</th><th>Why</th></tr>
+    {% for entry in coverage_ranges %}
+    <tr{% if not entry.counts_as_coverage %} class="inactive"{% endif %}>
+      <td>range {{ entry.index }}</td>
+      <td>{{ entry.start }} → {{ entry.end }}</td>
+      <td>{% if entry.evidence %}{{ entry.evidence.kind }} {{ entry.evidence.ref }}{% if entry.evidence_label %} · {{ entry.evidence_label }}{% endif %}{% else %}none named{% endif %}</td>
+      <td>{% if entry.counts_as_coverage %}yes{% else %}no{% endif %}</td>
+      <td>{{ entry.reason }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="5">No coverage range was reviewed for this preview. A period can balance exactly and still have no source coverage: coverage is what you declare against a named statement file, never a date range on its own.</td></tr>
+    {% endfor %}
+  </table>
+  {% if preview.coverage_gaps %}
+  <h2>Dates with no source coverage</h2>
+  <table>
+    <tr><th>Gap</th><th>Days</th><th>Why</th></tr>
+    {% for gap in preview.coverage_gaps %}
+    <tr><td>{{ gap.start }} → {{ gap.end }}</td><td>{{ gap.days }}</td><td>{{ gap.reason }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  {% if preview.coverage_overlaps %}
+  <div class="caution">
+    <strong>These dates are covered more than once.</strong>
+    <table>
+      <tr><th>Overlap</th><th>Ranges</th><th>Why</th></tr>
+      {% for overlap in preview.coverage_overlaps %}
+      <tr><td>{{ overlap.start }} → {{ overlap.end }}</td><td>{{ overlap.range_indexes|join:", " }}</td><td>{{ overlap.reason }}</td></tr>
+      {% endfor %}
+    </table>
+    <p>An overlap is reported, never merged. A period another review already covers, or one that is formally locked, is not folded into this one on its own.</p>
+  </div>
+  {% endif %}
+  {% if preview.reviewed_periods %}
+  <h2>Periods this account has already reviewed here</h2>
+  <table>
+    <tr><th>Checkpoint id</th><th>Period</th><th>Status</th></tr>
+    {% for period in preview.reviewed_periods %}
+    <tr><td>{{ period.reconciliation_id }}</td><td>{{ period.period_start }} → {{ period.period_end }}</td><td>{{ period.status }}</td></tr>
+    {% endfor %}
+  </table>
+  <p class="help">Each keeps its own stable id and its own review history. A recheck names one exact checkpoint; it cannot reach a period it does not overlap.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Statement rows still needing a decision ({{ unregistered_rows|length }} shown)</h2>
+  <p class="help">These staged rows inside these bounds are not registered as movements, so they are not in the arithmetic above. They are kept visible until you decide them: nothing is dropped and nothing is merged with a similar movement on its own.</p>
+  <table>
+    <tr><th>Date</th><th>Amount</th><th>Description</th><th>Source</th><th>Row errors</th></tr>
+    {% for row in unregistered_rows %}
+    <tr>
+      <td>{{ row.statement_date }}</td>
+      <td>{{ row.amount_display }}</td>
+      <td>{{ row.description|default:"—" }}</td>
+      <td>import {{ row.import_id }} ({{ row.original_filename }}), row {{ row.ordinal }}</td>
+      <td>{{ row.row_errors|join:"; "|default:"—" }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="5">No staged row inside these bounds is waiting in Needs Review.</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+{% if preview.blockers %}
+<div class="caution">
+  <strong>This preview cannot be confirmed yet.</strong>
+  <table>
+    <tr><th>Blocker</th><th>Why</th></tr>
+    {% for blocker in preview.blockers %}
+    <tr><td><span class="badge off">{{ blocker.code }}</span></td><td>{{ blocker.reason }}</td></tr>
+    {% endfor %}
+  </table>
+  <p>Nothing here is repaired silently: the page reports what is missing and leaves the record unchanged.</p>
+</div>
+{% endif %}
+
+{% if preview.ready and token %}
+<div class="card">
+  <h2>Confirm this statement review</h2>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="token" value="{{ token }}">
+    <label for="statement-review-reason">Review note</label>
+    <textarea id="statement-review-reason" name="reason" required maxlength="500" rows="3"></textarea>
+    <p><button class="btn" type="submit" name="action" value="confirm">Confirm review</button></p>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Follow-up items to look at separately (optional)</h2>
+  <p class="help">These are separate follow-up screens. They do not decide the statement arithmetic above, and previewing this period counts, reconciles or changes nothing there.</p>
+  <ul>
+    <li><a href="{% url 'receivables' %}">Invoices with unpaid balances</a></li>
+    <li><a href="{% url 'workweek_unbilled_list' %}">Confirmed work not yet billed</a></li>
+    <li><a href="{% url 'expense_capture_list' %}">Expense captures</a></li>
+    <li><a href="{% url 'purchase_list' %}">Purchases</a></li>
+  </ul>
+  <p class="help">Open them for optional missing receipt evidence or unbilled work you may want to review afterward. This page reports no counts for them and asserts no status about them.</p>
+</div>
+{% endif %}
+{% endblock %}

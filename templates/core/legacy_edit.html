@@ -1,0 +1,2 @@
+{% extends "base.html" %}{% block content %}<h1>Legacy invoice evidence</h1><p>Retain the original identity. Uploading a PDF alone does not establish coverage or payment. Review the selections on the next page.</p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}<button class="btn">Save for review</button></form>{% endblock %}

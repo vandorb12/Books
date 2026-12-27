@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}Target adapters{% endblock %}
+{% block content %}
+<h1>Target adapters — GnuCash and QuickBooks Online</h1>
+
+<p class="muted">
+  Adapter schema <code>{{ contract.version }}</code>, built from the canonical
+  export archive (schema <code>{{ archive_version }}</code>). These are <strong>adapters</strong>:
+  target-shaped copies of the archive's records. The archive stays the book of record, and the
+  adapter package names the archive it came from. Target layouts were read from the vendor
+  documents listed below on <strong>{{ contract.source_review_date }}</strong> (the
+  account-type rule on <strong>{{ contract.hierarchy_review_date }}</strong>).
+</p>
+
+<div class="card">
+  <form method="get" style="margin-bottom:10px;">
+    <label for="start" style="display:inline-block;margin:0 8px 0 0;">From</label>
+    <input type="date" id="start" name="start" value="{{ scope_fields.start }}" style="width:auto;display:inline-block;">
+    <label for="end" style="display:inline-block;margin:0 8px 0 12px;">Through</label>
+    <input type="date" id="end" name="end" value="{{ scope_fields.end }}" style="width:auto;display:inline-block;">
+    <label for="as_of" style="display:inline-block;margin:0 8px 0 12px;">or as of one date</label>
+    <input type="date" id="as_of" name="as_of" value="{{ scope_fields.as_of }}" style="width:auto;display:inline-block;">
+    <input type="hidden" name="package" value="{{ package }}">
+    <button type="submit" class="btn secondary" style="padding:6px 12px;">Preview this range</button>
+  </form>
+  <p class="muted" style="margin-top:0;">
+    <strong>Economic window:</strong>
+    {% if preview.request.mode == "as_of" %}
+      as of {{ window.end }}
+    {% else %}
+      {{ window.start }} through {{ window.end }} inclusive ({{ window.days }} days)
+    {% endif %}
+    &middot; <strong>basis:</strong> {{ preview.request.basis }}
+    &middot; <strong>coverage:</strong> <span class="badge">{{ coverage.status_label }}</span>
+    &middot; Selection digest: <code>{{ preview.selection_digest }}</code>
+  </p>
+  <p class="muted">
+    This page reads the same scope the export page reads. Adapters are generated only from the
+    <strong>{{ package }}</strong> archive; the opt-in personal-register export has no target adapters.
+    <a href="{% url 'export_archive' %}?start={{ scope_fields.start }}&amp;end={{ scope_fields.end }}">Export the canonical archive instead</a>.
+  </p>
+</div>
+
+<div class="caution">
+  <p style="margin-top:0;"><strong>Migration strategy — read before building.</strong></p>
+  <p>
+    The only strategy this adapter offers is <code>{{ default_strategy }}</code>: the target book is
+    the posted cash-basis ledger, so no operational invoice is imported and no client money exists
+    twice.
+  </p>
+  <p><strong>Refused strategies</strong> — they are not offered, and choosing one builds nothing:</p>
+  <ul>
+    {% for name, reason in contract.refused_strategies.items %}
+      <li><code>{{ name }}</code> — {{ reason }}</li>
+    {% endfor %}
+  </ul>
+  <p style="margin-bottom:0;">
+    The adapter also writes <code>duplicate_revenue_exposure.csv</code>: every cash-basis receipt
+    posting it carries and the income each one credited, so the exact amount an invoice import would
+    duplicate is visible. Naming the overlap is a warning, not permission.
+  </p>
+</div>
+
+<div class="card">
+  <p style="margin-top:0;"><strong>What the package contains</strong></p>
+  <ul>
+    {% for member in contract.members %}<li><code>{{ member }}</code></li>{% endfor %}
+  </ul>
+  <p><strong>GnuCash</strong> — accounts: {{ contract.gnucash_account_columns|join:", " }}<br>
+     transactions (multi-split): {{ contract.gnucash_transaction_columns|join:", " }}</p>
+  <p class="muted">
+    Import <code>gnucash/accounts.csv</code> first, then <code>gnucash/transactions.csv</code> in
+    multi-split mode. Map:
+    {% for pair in contract.gnucash_import_field_map %}{{ pair.column }} &rarr; {{ pair.gnucash_field }}{% if not forloop.last %}; {% endif %}{% endfor %}.
+  </p>
+  <p><strong>GnuCash account types in the tree</strong> — a child account is <em>not</em> required
+    to match its parent. Accepted mixed-type nestings:
+    {{ contract.gnucash_account_type_rule.accepted_mixed_type_pairs|join:", " }}; an
+    <code>equity</code> child accepts only an <code>equity</code> parent. Each account keeps its own
+    canonical type. A chart that nests a pair outside this rule is <strong>refused</strong> and
+    nothing is built — the fix is the canonical chart, not the adapter.
+    <span class="muted">Read from
+      {{ contract.gnucash_account_type_rule.verified_from|join:", " }} on
+      <strong>{{ contract.gnucash_account_type_rule.reviewed_on }}</strong>; the account CSV import
+      itself has not been run here, so it stays marked unverified
+      (<code>gnucash_account_import_verified_by_this_app: False</code>).</span></p>
+  <p><strong>QuickBooks Online</strong> — chart: {{ contract.qbo_account_columns|join:", " }}<br>
+     journals: {{ contract.qbo_journal_columns|join:", " }}</p>
+  <p class="muted">
+    Import <code>qbo/accounts.csv</code> first: Intuit's journal import requires the accounts to
+    already exist. <strong>Type</strong> and <strong>Detail Type</strong> are left blank for most
+    accounts on purpose — Intuit's own import step asks you to choose them, and the adapter does not
+    guess a vendor's vocabulary. The mapping file names every blank value.
+  </p>
+</div>
+
+<div class="card">
+  <p style="margin-top:0;"><strong>Invoice and customer feasibility — documented, not offered</strong></p>
+  <p class="muted">
+    GnuCash's invoice import layout ({{ contract.invoice_fields|length }} fields:
+    {{ contract.invoice_fields|join:", " }}) and customer layout
+    ({{ contract.customer_fields|length }} fields: {{ contract.customer_fields|join:", " }}) are
+    recorded in the manifest and the limitations file so you can judge the feasibility.
+  </p>
+  <p class="muted">
+    No invoice or customer import file is emitted, and no invoice import is claimed safe: the
+    invoice lifecycle this book records (partial payments, client credits, funded corrections and
+    retractions, vendor refunds, legacy externally settled invoices) has no tested migration
+    strategy. No QuickBooks invoice layout was verified in this milestone.
+  </p>
+</div>
+
+<div class="card">
+  <p style="margin-top:0;"><strong>What this package does not claim</strong></p>
+  <ul>
+    {% for key, value in contract.claims.items %}
+      <li><code>{{ key }}: {{ value }}</code></li>
+    {% endfor %}
+  </ul>
+  <p class="muted" style="margin-bottom:0;">
+    An import is run by you, outside this app, against the real target program. The target facts you
+    type below are recorded in the manifest as things <em>you stated</em>; they never become a claim
+    this app verified.
+  </p>
+</div>
+
+<div class="card">
+  <p style="margin-top:0;"><strong>Layout sources this adapter was read from</strong>
+    (layouts reviewed {{ contract.source_review_date }}; the account-type rule reviewed
+    {{ contract.hierarchy_review_date }})</p>
+  <ul>
+    {% for source in contract.sources %}
+      <li><span class="muted">{{ source.id }}</span> ({{ source.reviewed_on }}) —
+        <code>{{ source.url }}</code></li>
+    {% endfor %}
+  </ul>
+  <p class="muted" style="margin-bottom:0;">
+    {{ preview.files|length }} canonical record files back this preview
+    ({{ ledger.entry_count }} journal entries, {{ ledger.line_count }} posted lines).
+  </p>
+</div>
+
+<form method="post" action="{% url 'export_adapters_build' %}">
+  {% csrf_token %}
+  <input type="hidden" name="package" value="{{ package }}">
+  <input type="hidden" name="start" value="{{ scope_fields.start }}">
+  <input type="hidden" name="end" value="{{ scope_fields.end }}">
+  <input type="hidden" name="as_of" value="{{ scope_fields.as_of }}">
+  <input type="hidden" name="token" value="{{ token }}">
+  {% for row in evidence_rows %}
+    {% if row.can_deselect %}
+    <input type="hidden" name="{{ decision_prefix }}{{ row.attachment_id }}"
+           value="{% if row.include %}{{ decision_include }}{% else %}{{ decision_exclude }}{% endif %}">
+    {% endif %}
+  {% endfor %}
+  <div class="card">
+    <p style="margin-top:0;">
+      <label style="display:inline-block;margin-right:12px;">Migration strategy</label>
+      <select name="{{ strategy_field }}" style="width:auto;display:inline-block;">
+        {% for strategy in contract.available_strategies %}
+          <option value="{{ strategy }}"{% if strategy == default_strategy %} selected{% endif %}>{{ strategy }}</option>
+        {% endfor %}
+      </select>
+      <span class="muted">the refused strategies are listed above and are refused if submitted</span>
+    </p>
+    <p>
+      <label for="gnucash_version" style="display:inline-block;margin-right:8px;">GnuCash version you will import into</label>
+      <input type="text" id="gnucash_version" name="{{ gnucash_field }}" style="width:auto;display:inline-block;">
+      <label for="quickbooks_company" style="display:inline-block;margin:0 8px 0 12px;">QuickBooks test company</label>
+      <input type="text" id="quickbooks_company" name="{{ quickbooks_field }}" style="width:auto;display:inline-block;">
+    </p>
+    <p>
+      {% if acknowledge_required %}
+        <label style="display:block;">
+          <input type="checkbox" name="{{ acknowledge_field }}" value="1">
+          I have read the {{ integrity_omissions|length }} source-file omission{{ integrity_omissions|length|pluralize }}
+          (missing, changed or unreadable evidence) and want adapters built from the books as they stand.
+        </label>
+      {% else %}
+        <input type="hidden" name="{{ acknowledge_field }}" value="1">
+      {% endif %}
+    </p>
+    <button type="submit" class="btn">Build the adapter package for this approved selection</button>
+    <p class="muted" style="margin-bottom:0;">
+      This rebuilds the canonical archive from the books as they are now, compares it with the digest
+      this preview signed, re-checks every archive member against the manifest hash the archive itself
+      recorded, and only then writes the target files. If a journal fact, an attachment choice or a
+      source file's bytes changed since this preview, nothing is built and you preview again. The books
+      are read only: nothing is posted, corrected, confirmed or reclassified.
+    </p>
+  </div>
+</form>
+{% endblock %}

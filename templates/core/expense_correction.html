@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Correct an expense{% endblock %}
+{% block content %}
+<h1>Correct expense {{ capture.pk }}</h1>
+
+<div class="card">
+  <h2 style="margin-top:0;">The purchase — its own facts never change</h2>
+  <p>
+    <strong>Date:</strong> {{ capture.capture_date|date:"Y-m-d" }}<br>
+    <strong>Vendor:</strong> {{ capture.vendor|default:"—" }}<br>
+    <strong>Description:</strong> {{ capture.description|default:"—" }}<br>
+    <strong>Amount:</strong> ${{ capture.amount_cents|cents }} {{ capture.currency }}<br>
+    <strong>Receipt:</strong> {% if capture.has_current_evidence %}on file (optional evidence){% else %}none attached (optional evidence){% endif %}
+  </p>
+  <p class="muted">Capture ID {{ capture.pk }} · stable source event {{ capture.derived_event_key }}. A correction
+    never rewrites the capture, its evidence, or the posting it stands on: it adds a linked reversal and replacement.</p>
+</div>
+
+<div class="card">
+  <h2 style="margin-top:0;">What the books record today</h2>
+  {% if basis is not review %}
+  <p class="muted">Today's facts already include an auditable correction (decision {{ basis.pk }}). This new
+    correction stands on those current facts, and the original reviewed decision stays on record.</p>
+  {% endif %}
+  <table>
+    <thead><tr><th></th><th>Reviewed decision</th><th>Corrected decision</th><th>Today</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>Use</td>
+        <td>{{ review.get_classification_display }}</td>
+        <td>{{ basis.get_classification_display }}</td>
+        <td><strong>{{ basis.get_classification_display }}</strong></td>
+      </tr>
+      <tr>
+        <td>Total</td>
+        <td>${{ review.capture_amount_cents|cents }}</td>
+        <td>${{ basis_total_cents|cents }}</td>
+        <td><strong>${{ capacity.amount_cents|cents }}</strong></td>
+      </tr>
+      <tr>
+        <td>Business part</td>
+        <td>${{ review.business_cents|cents }}</td>
+        <td>${{ basis.business_cents|cents }}</td>
+        <td><strong>${{ capacity.business_cents|cents }}</strong></td>
+      </tr>
+      <tr>
+        <td>Personal part</td>
+        <td>${{ review.personal_cents|cents }}</td>
+        <td>${{ basis.personal_cents|cents }}</td>
+        <td><strong>${{ capacity.personal_cents|cents }}</strong></td>
+      </tr>
+      <tr>
+        <td>Paid from</td>
+        <td>{{ review.funding_account.name }} ({{ review.get_funding_ownership_display }})</td>
+        <td>{{ basis.funding_account.name }} ({{ basis.get_funding_ownership_display }})</td>
+        <td><strong>{{ capacity.funding_account.name }}</strong></td>
+      </tr>
+      <tr>
+        <td>Category</td>
+        <td>{{ review.expense_ledger.label|default:"none — no business part" }}</td>
+        <td>{{ basis.expense_ledger.label|default:"none — no business part" }}</td>
+        <td><strong>{{ capacity.expense_ledger.label|default:"none — no business part" }}</strong></td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="muted">Standing posting: revision {{ capacity.posting.revision }} of event
+    <code>{{ capacity.posting.event_key }}</code>
+    {% if capacity.posting.entry_id %}
+    (<a href="{% url 'journal_entry' capacity.posting.entry_id %}">journal entry {{ capacity.posting.entry_id }}</a>)
+    {% else %}
+    (no-post decision: no journal movement)
+    {% endif %}
+  </p>
+  {% if refunds %}
+  <table>
+    <thead><tr><th>Received</th><th>Amount</th><th>Business</th><th>Personal</th><th>Credited to</th></tr></thead>
+    <tbody>
+      {% for refund in refunds %}
+      <tr>
+        <td>{{ refund.received_on|date:"Y-m-d" }}</td>
+        <td>${{ refund.amount_cents|cents }} {{ refund.currency }}</td>
+        <td>${{ refund.business_cents|cents }}</td>
+        <td>${{ refund.personal_cents|cents }}</td>
+        <td>{{ refund.destination_account.name }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">Recorded refunds are authoritative prior history: ${{ capacity.refunded_cents.0|cents }} already
+    refunded (${{ capacity.refunded_cents.1|cents }} business, ${{ capacity.refunded_cents.2|cents }} personal). A
+    corrected split smaller than that is refused until the refunds themselves are corrected.</p>
+  {% endif %}
+</div>
+
+{% if preview_digest %}
+<div class="card">
+  <h2 style="margin-top:0;">Exactly what confirming this correction would record</h2>
+  <p>
+    <strong>Corrected use:</strong> {{ preview_classification }}<br>
+    <strong>Total (never changes):</strong> ${{ preview_amount_cents|cents }} {{ review.currency }}<br>
+    <strong>Corrected business part:</strong> ${{ preview_business_cents|cents }} ·
+    <strong>corrected personal part:</strong> ${{ preview_personal_cents|cents }}<br>
+    <strong>Paid from:</strong> {{ preview_funding_account.name }} ({{ preview_funding_account.get_ownership_display }} funds)<br>
+    <strong>Category:</strong> {{ preview_expense_ledger.label|default:"none — no business part" }}<br>
+    <strong>Effective:</strong> {{ preview_effective_date|date:"Y-m-d" }}<br>
+    <strong>Path:</strong> {{ preview_strategy }} — {{ preview_strategy_help }}
+  </p>
+
+  {% if preview_reversal_lines %}
+  <h3>Linked reversal of revision {{ preview_target.revision }} (mirrors it exactly)</h3>
+  <table>
+    <thead><tr><th>Ledger account</th><th>Direction</th><th>Amount</th><th>Memo</th></tr></thead>
+    <tbody>
+      {% for line in preview_reversal_lines %}
+      <tr>
+        <td>{{ line.label }}</td>
+        <td>{{ line.direction }}</td>
+        <td>${{ line.amount_cents|cents }} {{ line.currency }}</td>
+        <td>{{ line.memo }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if preview_replacement_lines %}
+  <h3>Replacement carrying the corrected facts</h3>
+  <table>
+    <thead><tr><th>Ledger account</th><th>Direction</th><th>Amount</th><th>Memo</th></tr></thead>
+    <tbody>
+      {% for line in preview_replacement_lines %}
+      <tr>
+        <td>{{ line.label }}</td>
+        <td>{{ line.direction }}</td>
+        <td>${{ line.amount_cents|cents }} {{ line.currency }}</td>
+        <td>{{ line.memo }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">The corrected decision carries no business journal movement at all: it stands as the explicit
+    no-post decision, not as an empty journal.</p>
+  {% endif %}
+
+  <p class="help">
+    The net movement over the original entry, its reversal and this replacement is exactly the corrected split —
+    the total is unchanged, and the original entry stays on the journal exactly as it was posted.
+  </p>
+  <p class="muted">Nothing on this page has been recorded yet. Confirming runs the correction once, on event
+    <code>{{ preview_event_key }}</code> at the revision after revision {{ preview_target.revision }}.</p>
+</div>
+
+{% if reconciliation_rows %}
+<div class="card">
+  <h2 style="margin-top:0;">Statement reconciliations this correction touches</h2>
+  <table>
+    <thead><tr><th>Account</th><th>Period</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for row in reconciliation_rows %}
+      <tr>
+        <td>{{ row.account }}</td>
+        <td>{{ row.period_start|date:"Y-m-d" }} to {{ row.period_end|date:"Y-m-d" }}</td>
+        <td>{{ row.status }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">Confirming moves a reconciled checkpoint to Needs Recheck and keeps its prior review. A formally
+    locked checkpoint blocks the confirmation instead, and nothing is posted.</p>
+</div>
+{% endif %}
+{% endif %}
+
+<h2>{% if preview_digest %}Confirm this preview, or change a value and preview again{% else %}Tell me what was wrong{% endif %}</h2>
+<form method="post">
+  {% csrf_token %}
+  {{ form.as_p }}
+  {% if preview_digest %}
+  <input type="hidden" name="preview_digest" value="{{ preview_digest }}">
+  <input type="hidden" name="request_id" value="{{ preview_request_id }}">
+  {% endif %}
+  <div class="row">
+    <button class="btn" type="submit" name="action" value="preview">Preview exactly what this would record</button>
+    {% if preview_digest %}
+    <button class="btn caution-action" type="submit" name="action" value="confirm">Confirm and correct this expense once</button>
+    {% endif %}
+    <a class="btn secondary" href="{% url 'expense_capture_detail' capture.pk %}">Back to the capture</a>
+  </div>
+  <p class="help">
+    The total is never typed: a correction changes the split, the category or the funding account, and the two parts
+    must add up to the recorded total exactly. The event identity and the revision being corrected come from the
+    books, not from this form.
+    {% if preview_digest %}
+    Confirming runs the correction above exactly once. If any value here, or any recorded fact behind the preview —
+    another refund, another correction, a lock, a reconciliation — changed since that preview was issued, the
+    confirmation is refused, nothing is recorded, and you preview again.
+    {% endif %}
+  </p>
+</form>
+
+<div class="row">
+  <a class="btn secondary" href="{% url 'expense_refund' capture.pk %}">Record a vendor refund instead</a>
+  <a class="btn secondary" href="{% url 'expense_capture_detail' capture.pk %}">Capture details and receipt</a>
+  <a class="btn secondary" href="{% url 'expense_capture_list' %}">Back to expenses</a>
+</div>
+{% endblock %}

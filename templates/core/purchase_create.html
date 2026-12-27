@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Capture purchase{% endblock %}
+{% block content %}
+<h1>Capture a client purchase</h1>
+<p class="muted">
+  Record a dated purchase for reimbursement. Amount is captured as exact USD
+  cents. A receipt or category is not required here — add a receipt on the
+  detail page after capture.
+</p>
+<form method="post">
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+    <div class="messages"><li class="error">{{ form.non_field_errors }}</li></div>
+  {% endif %}
+  {{ form.as_p }}
+  <div class="row">
+    <button type="submit" class="btn">Capture purchase</button>
+    <a class="btn secondary" href="{% url 'purchase_list' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

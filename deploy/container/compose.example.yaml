@@ -1,0 +1,53 @@
+# Books single-container reference (M12-006), for Podman or Docker Compose. Secondary to the
+# native installation; it has not been run here because no container engine is available on
+# these hosts (deploy/container/README.md §Engine availability).
+#
+# The image reference is not pinned by this file and no default is supplied: Compose refuses
+# to start unless the operator sets BOOKS_IMAGE_REF to the exact digest-pinned reference or
+# immutable image ID they verified locally, and BOOKS_PROFILE_DIR to the directory holding
+# installation.json. OS and operator credentials stay outside the application, and the
+# service mounts no engine socket and requests no capability.
+#
+# This service only serves. Initialization, migration, backup and restore are separate one-shot
+# operator runs against the same volumes (deploy/container/README.md §Explicit initialization,
+# migration and recovery); they are not part of this service and this file never initializes.
+
+name: books
+
+services:
+  books:
+    image: ${BOOKS_IMAGE_REF:?set BOOKS_IMAGE_REF to the pinned image digest or immutable image ID}
+    command: ["start"]
+    init: true
+    # Never pull: the pinned image is one you built or loaded locally. Compose must not reach a
+    # registry or replace the reference you verified (DEC-UPGRADE-001).
+    pull_policy: never
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - books-state:/var/lib/books
+      - books-init:/var/lib/books-init
+      - ${BOOKS_PROFILE_DIR:?mount the operator profile directory}:/etc/books:ro
+      # Read-only: the serving container may read the recovery destination but never writes a
+      # backup into it. Only the operator one-shot runs mount it writable.
+      - ${BOOKS_RECOVERY_DIR:?mount a private recovery destination outside book storage}:/var/lib/books-recovery:ro
+    restart: unless-stopped
+
+# Fixed named volumes that match the CLI mounts (books-state, books-init) exactly, declared
+# external so Compose uses the existing volumes rather than silently creating empty ones - an
+# empty auto-created volume would be mistaken for a fresh installation during replacement.
+volumes:
+  books-state:
+    name: books-state
+    external: true
+  books-init:
+    name: books-init
+    external: true

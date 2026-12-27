@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Who are you billing?</h1>
+<p>Step 1 of 5 · Client → Work → Expenses → Payment → Review</p>
+<p>Choose a client. Next, you’ll pick the work to include. Nothing is billed yet.</p>
+<form method="post" action="{% url 'invoice_draft_create' %}">
+  {% csrf_token %}
+  <p>
+    <label for="invoice_client"><strong>Client</strong></label><br>
+    <select id="invoice_client" name="client" required>
+      <option value="">Choose a client</option>
+      {% for client in clients %}
+        <option value="{{ client.pk }}">{{ client.name }}</option>
+      {% endfor %}
+    </select>
+  </p>
+  <button class="btn" type="submit">Continue to work →</button>
+  <a href="{% url 'invoice_draft_list' %}">Cancel</a>
+</form>
+{% endblock %}

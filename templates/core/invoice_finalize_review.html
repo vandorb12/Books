@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Check your invoice{% endblock %}
+{% block content %}
+<h1>Check your invoice</h1>
+<p>Step 5 of 5 · Review</p>
+<p>Check the details and choose the agreed payment deadline. Creating the PDF assigns an invoice number; it does not send anything to your client.</p>
+<p><a href="{% url 'invoice_draft_detail' draft.pk %}?step=payment">← Back to payment choices</a></p>
+
+<div class="alert alert-info">
+  <strong>Next number:</strong> {{ next_number }}<br>
+  <strong>Issue date:</strong> {{ issue_date }}<br>
+  <strong>Payment agreement:</strong> {{ payment_label }}
+  {% if terms.late_wording %}<br><strong>Late-payment note:</strong> {{ terms.late_wording|linebreaksbr }} (source: {{ terms.late_wording_source }}){% endif %}
+  {% if not terms.late_wording %}<br><em>Late-payment note: (none; {{ terms.late_wording_source }})</em>{% endif %}
+</div>
+
+<h3>Invoice contacts</h3>
+<p>These details will be frozen into the PDF. Add or correct them before finalizing.</p>
+<div class="row">
+  <div>
+    <strong>From:</strong> {{ business.name }}<br>
+    <strong>Address:</strong> {{ business.postal_address|default:"Not entered"|linebreaksbr }}<br>
+    <strong>Phone:</strong> {{ business.phone|default:"Not entered" }}<br>
+    {% if business.contact_details %}{{ business.contact_details|linebreaksbr }}<br>{% endif %}
+    <a href="{% url 'business_settings' %}">Edit business contact</a>
+  </div>
+  <div>
+    <strong>Bill To:</strong> {{ draft.client.name }}<br>
+    <strong>Address:</strong> {{ draft.client.postal_address|default:"Not entered"|linebreaksbr }}<br>
+    <strong>Phone:</strong> {{ draft.client.phone|default:"Not entered" }}<br>
+    {% if draft.client.email %}{{ draft.client.email }}<br>{% endif %}
+    {% if draft.client.contact_details %}{{ draft.client.contact_details|linebreaksbr }}<br>{% endif %}
+    <a href="{% url 'client_detail' draft.client.pk %}">Edit client contact</a>
+  </div>
+</div>
+
+<h3>Work and expenses</h3>
+{% if allocations %}
+<table class="table">
+  <thead><tr><th>Week</th><th>Description</th><th class="right">Amount</th></tr></thead>
+  <tbody>
+    {% for alloc in allocations %}
+    <tr>
+      <td>{{ alloc.work_week.service_start_date }} – {{ alloc.work_week.service_end_date }}</td>
+      <td>{{ alloc.description_snapshot }}</td>
+      <td class="right">${{ alloc.line_total_cents|div100 }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if purchase_allocations %}
+<p><strong>Reimbursements</strong> ({{ purchase_allocations|length }} purchase{{ purchase_allocations|length|pluralize }}): ${{ reimbursements_cents|div100 }}</p>
+{% endif %}
+
+{% if mileage_allocations %}
+<p><strong>Mileage</strong> ({{ mileage_allocations|length }} trip{{ mileage_allocations|length|pluralize }}): <em>Rate pending — support only, no charge</em></p>
+{% endif %}
+
+<hr>
+<h3><strong>TOTAL: ${{ total_cents|div100 }}</strong></h3>
+<p>(Service: ${{ service_cents|div100 }} + Reimbursements: ${{ reimbursements_cents|div100 }})</p>
+
+<form method="post" action="{% url 'invoice_finalize_confirm' draft.pk %}">
+  {% csrf_token %}
+  <p>
+    <label>Payment deadline: <input type="date" name="due_date" value="{{ deadline_value }}" aria-describedby="deadline-help" required></label>
+    <small id="deadline-help">{{ deadline_basis }}</small>
+  </p>
+  <button type="submit" class="btn btn-primary">Create invoice PDF</button>
+</form>
+
+<div class="alert alert-warning" style="margin-top: 16px;">
+  <small>Your invoice number and this PDF version will be kept. If you need to change it afterward, use Correct invoice; the earlier PDF remains available.</small>
+</div>
+{% endblock %}

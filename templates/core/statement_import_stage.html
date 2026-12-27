@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Stage a statement CSV{% endblock %}
+{% block content %}
+<h1>Stage a statement CSV</h1>
+<p><a href="{% url 'statement_import_list' %}">Staged statement imports</a></p>
+
+<div class="card">
+  <p class="help">A weekly statement file is activity evidence only. Previewing writes nothing. Only Confirm records the exact bytes, the mapping version, and the parse facts — and nothing here registers a row, reconciles, or posts anything.</p>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.as_p }}
+    {% if preview_token %}<input type="hidden" name="token" value="{{ preview_token }}">{% endif %}
+    <p class="row">
+      <button class="btn" type="submit" name="action" value="preview">Preview (reads only)</button>
+      {% if preview_token %}
+      <button class="btn secondary" type="submit" name="action" value="confirm">Confirm this preview</button>
+      {% endif %}
+    </p>
+  </form>
+</div>
+
+{% if preview %}
+<div class="card">
+  <h2>Preview — nothing was written yet</h2>
+  <p><strong>{{ account.name }}</strong> ({{ balance_noun }}): {{ preview_sign_note }}</p>
+  <p>Rows: {{ preview_total_rows }} total — {{ preview.valid_row_count }} valid, {{ preview.error_row_count }} with errors.</p>
+  <p>Net change: ${{ preview_delta }} · increases ${{ preview_increase }} · decreases ${{ preview_decrease }} ({{ balance_noun }}).</p>
+  {% if preview.file_errors %}
+  <div class="caution">
+    <strong>File-level errors — this file would be recorded as evidence, not coverage:</strong>
+    <ul>{% for err in preview.file_errors %}<li>{{ err }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+  <h3>Mapping used for this preview</h3>
+  <table>
+    {% for key, value in preview_mapping_rows %}
+    <tr><th>{{ key }}</th><td>{{ value }}</td></tr>
+    {% endfor %}
+  </table>
+  <h3>Rows{% if preview_rows_truncated %} (showing the first {{ preview_rows|length }} of {{ preview_total_rows }}){% endif %}</h3>
+  <table>
+    <tr><th>#</th><th>File lines</th><th>Raw fields</th><th>Amount</th><th>Errors</th></tr>
+    {% for row in preview_rows %}
+    <tr>
+      <td>{{ row.ordinal }}</td>
+      <td>{{ row.lines }}</td>
+      <td>{{ row.raw }}</td>
+      <td>{% if row.amount %}${{ row.amount }}{% else %}—{% endif %}</td>
+      <td>{% if row.errors %}<ul>{% for err in row.errors %}<li>{{ err }}</li>{% endfor %}</ul>{% else %}—{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="help">To confirm this exact preview: choose the same file again in the form above (a browser cannot keep a file between submits, so reselect it), keep the account and mapping unchanged, then press “Confirm this preview”. Confirming the same preview twice records the file once.</p>
+</div>
+{% endif %}
+{% endblock %}

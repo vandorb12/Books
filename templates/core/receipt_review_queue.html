@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}Receipt ledger review{% endblock %}
+{% block content %}
+<h1>Receipt ledger review</h1>
+<p class="muted">Every receipt of client money and where it stands in the ledger. {{ needs_count }} receipt(s) need your review. Nothing on this page posts anything — reviewing a receipt happens on its own page, with a preview first.</p>
+
+{% if rows %}
+<table>
+  <thead><tr><th>Client</th><th>Amount</th><th>Received</th><th>Account</th><th>Ledger state</th><th></th></tr></thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td>{{ row.payment.client.name }}</td>
+      <td>${{ row.payment.amount_cents|cents }} {{ row.payment.currency }}</td>
+      <td>{{ row.payment.received_on|default:"—" }}</td>
+      <td>{{ row.payment.destination_account.name|default:"— not confirmed —" }}</td>
+      <td>
+        {% if row.kind == 'needs_review' %}<span class="badge off">{{ row.label }}</span>
+        {% elif row.kind == 'reviewed' %}<span class="badge">{{ row.label }}</span>
+        {% elif row.kind == 'posted' %}<span class="badge">{{ row.label }}</span>
+        {% else %}<span class="badge off">{{ row.label }}</span>{% endif %}
+      </td>
+      <td>
+        {% if row.offer %}<a href="{% url 'receipt_review' row.payment.pk %}">Review the split</a>
+        {% elif row.entry_id %}<a href="{% url 'journal_entry' row.entry_id %}">Open journal entry</a>
+        {% else %}<a href="{% url 'payment_detail' row.payment.pk %}">Open payment</a>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">No receipts recorded yet.</p>{% endif %}
+
+<p style="margin-top:24px;"><a href="{% url 'payment_list' %}">← Payments</a></p>
+{% endblock %}

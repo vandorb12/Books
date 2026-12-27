@@ -1,0 +1,33 @@
+{% extends "base.html" %}{% load money %}{% block content %}
+<h1>Review invoice correction</h1>
+<p>{{ revision.reason }} — {{ revision.actor }} · {{ revision.get_status_display|default:revision.status }}</p>
+<table><thead><tr><th>Change</th><th>Before</th><th>After</th></tr></thead><tbody>
+{% for label, old, new in changes %}<tr><td>{{ label }}</td><td>{{ old|linebreaksbr }}</td><td>{{ new|linebreaksbr }}</td></tr>{% empty %}<tr><td colspan="3">No document fields changed.</td></tr>{% endfor %}
+<tr><th>Total</th><td>${{ revision.before_snapshot.total_cents|div100 }}</td><td>${{ revision.proposed_snapshot.total_cents|div100 }}</td></tr>
+</tbody></table>
+{% if work_links %}
+<h3>Affected service weeks</h3>
+{% if revision.status == 'pending' %}<p>These changes are <strong>proposed</strong> and <strong>not saved yet</strong>. Confirming applies them; discarding keeps the current invoice unchanged.</p>
+{% elif revision.status == 'cancelled' %}<p>This correction was <strong>discarded</strong>. The After column shows the discarded proposal only; the invoice was not changed.</p>
+{% elif revision.status == 'applied' %}<p>This correction was <strong>saved at confirmation</strong>. The After column reflects the applied state.</p>
+{% endif %}
+<table class="table">
+  <thead><tr><th>Week</th><th>Before</th><th>After</th><th>Source</th></tr></thead>
+  <tbody>
+    {% for link in work_links %}
+    <tr>
+      <td>{{ link.start }} to {{ link.end }}</td>
+      <td>{{ link.before_hours }}</td>
+      <td>{{ link.after_hours }}</td>
+      <td>{% if link.url %}<a href="{{ link.url }}">Open work week</a>{% else %}Source unavailable{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if revision.status == 'pending' %}<p>Confirming preserves the previous version and applies the changes shown above.</p>
+<form method="post">{% csrf_token %}<button class="btn" name="action" value="confirm">Confirm correction</button>
+<button class="btn secondary" name="action" value="cancel">Discard correction</button></form>{% endif %}
+<p><a href="{% url 'invoice_detail' revision.invoice_id %}">Back to invoice</a></p>
+{% endblock %}
