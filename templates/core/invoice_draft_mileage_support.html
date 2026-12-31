@@ -5,14 +5,7 @@
 <h1>Mileage Support — Invoice #{{ draft.id }} ({{ draft.status }})</h1>
 <p><a href="{% url 'invoice_draft_detail' draft.pk %}">← Back to invoice</a></p>
 
-{% if rate_pending %}
-<div class="alert alert-warning">
-  <strong>Rate pending (OPEN-MILE-001):</strong> The mileage charging policy has not been
-  settled by the owner. No chargeable amount is displayed. Trips are captured and reserved
-  for this invoice; the rate will be applied when the policy is resolved.
-</div>
-{% endif %}
-
+{% if rate_pending %}<p>Rate pending · support only. No charge.</p>{% endif %}
 {% if allocations %}
 <table class="table">
   <thead>
@@ -21,7 +14,7 @@
       <th>Route</th>
       <th>Purpose</th>
       <th>Miles</th>
-      <th>Rate</th>
+      <th>Rate</th><th>Amount before rounding</th>
     </tr>
   </thead>
   <tbody>
@@ -31,7 +24,8 @@
       <td>{{ alloc.trip.start_location }} → {{ alloc.trip.destination }}</td>
       <td>{{ alloc.trip.purpose|default:"—" }}</td>
       <td>{{ alloc.entered_miles_snapshot }} mi</td>
-      <td><em>Rate pending</em></td>
+      <td>{% if alloc.pricing %}${{ alloc.pricing.rate }}/mi · {{ alloc.pricing.source }}{% else %}Support only{% endif %}</td>
+      <td>{% if alloc.pricing %}${{ alloc.exact_amount }}{% endif %}</td>
     </tr>
     {% endfor %}
   </tbody>
@@ -39,7 +33,7 @@
     <tr>
       <td colspan="3"><strong>Total</strong></td>
       <td><strong>{{ total_miles }} mi</strong></td>
-      <td><em>Pending</em></td>
+      <td>Rounded once</td><td>${{ draft.mileage_summary.mileage_cents|cents }}</td>
     </tr>
   </tfoot>
 </table>

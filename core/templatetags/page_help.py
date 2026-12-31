@@ -64,8 +64,8 @@ topic("drafts", "Build a draft", "invoice_draft_detail invoice_draft_add_week in
       "Selected work is held for this draft. Removing an item takes effect immediately. Check the saved items and totals before moving to the PDF review.")
 topic("drafts", "Client purchases", "purchase_list purchase_create purchase_detail purchase_upload_receipt",
       "Record a reimbursable item once. Check the client and amount, attach the matching proof and verify it opens. Use the existing expense if it was already captured there.")
-topic("drafts", "Mileage support", "mileage_trip_list mileage_trip_create mileage_trip_detail invoice_draft_mileage_support",
-      "Check service date, purpose and distance against the trip record. Review selected trips on the separate support report. They add no automatic charge.")
+topic("drafts", "Mileage support", "mileage_trip_list mileage_trip_create mileage_trip_detail invoice_draft_mileage_support mileage_rates",
+      "Check service date, purpose and distance against the trip record. Set mileage rates in Engagements. Only trips selected for billing add a charge. Review rates on the support report.")
 topic("issue", "Final review", "invoice_finalize_review invoice_finalize_confirm",
       "Check client, dates, rates, receipts and total against your agreement. Creating the PDF records the invoice. Submit it through your usual channel and record that step separately.")
 topic("issue", "Invoice history", "invoice_detail invoice_mark_submitted invoice_resume_replacement",

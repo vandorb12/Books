@@ -94,13 +94,20 @@
 {% for b in blocked_purchases %}<p>{{ b.reason }}</p>{% endfor %}
 <p class="help">These stay in the expense queue until the refund or split behind them is reviewed. They are not hidden or deleted.</p></div>{% endif %}
 <h3>Mileage support (optional)</h3>
-<p>Rate pending. Trips can be included in the separate support report; they do not add a charge to this invoice.</p>
-{% if draft_trips %}<div class="card">
-{% for a in draft_trips %}<p>{{ a.trip.trip_date }} · {{ a.trip.start_location }} to {{ a.trip.destination }} · {{ a.entered_miles_snapshot }} miles</p>
+<p>Select only trips you want to charge. Unselected trips stay in your log.
+Mileage is rounded once on the combined amount. <a href="{% url 'engagement_list' %}">Set engagement mileage rates</a>.</p>
+{% if draft_trips %}<div class="card"><strong>Mileage charge · ${{ draft.mileage_summary.mileage_cents|cents }}</strong>
+{% for a in draft_trips %}<p>{{ a.trip.trip_date }} · {{ a.trip.start_location }} to {{ a.trip.destination }} · {{ a.entered_miles_snapshot }} miles {% if a.pricing %}× ${{ a.pricing.rate }}/mi{% else %}· Support only. Remove and reselect to bill.{% endif %}</p>
 {% if not draft.replacement_for_id %}<form method="post" action="{% url 'invoice_draft_remove_item' draft.pk %}">{% csrf_token %}<input type="hidden" name="kind" value="trip"><input type="hidden" name="item" value="{{ a.pk }}"><button class="btn secondary">Remove this trip</button></form>{% endif %}{% endfor %}
 <a href="{% url 'invoice_draft_mileage_support' draft.pk %}">View mileage support</a></div>{% endif %}
 {% if unbilled_trips %}
-{% for trip in unbilled_trips %}<label><input type="checkbox" form="expense-selection" name="trip" value="{{ trip.pk }}"> {{ trip.trip_date }} · {{ trip.start_location }} to {{ trip.destination }} · {{ trip.entered_miles }} miles</label>{% endfor %}{% endif %}
+{% for trip in unbilled_trips %}
+{% with q=trip.billing_quote %}
+<p><label>{% if q %}<input type="checkbox" form="expense-selection" name="bill_trip" value="{{ trip.pk }}:{{ q.rate }}"> Bill
+{% else %}<input type="checkbox" form="expense-selection" name="trip" value="{{ trip.pk }}"> Support only · no charge · {% endif %}{{ trip.trip_date }} · {{ trip.start_location }} to {{ trip.destination }} · {{ trip.entered_miles }} miles
+{% if q %}× ${{ q.rate }}/mi · {{ q.source }}{% elif trip.engagement_id %}<a href="{% url 'mileage_rates' trip.engagement_id %}">Check rate</a>{% else %}· No engagement{% endif %}</label></p>
+{% endwith %}
+{% endfor %}{% endif %}
 <div class="row"><button class="btn secondary" form="expense-selection">Save selected items</button><a class="btn secondary" href="?step=work">← Back to work</a><button class="btn" form="expense-selection" name="continue" value="1">Continue to payment →</button></div>
 
 {% elif step == 'payment' %}

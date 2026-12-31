@@ -1,6 +1,9 @@
 # Books
 
-**v0.1 · Self-hosted bookkeeping for a sole proprietor**
+**v0.1.1 mileage invoice preview · Self-hosted bookkeeping for a sole proprietor**
+
+See [Mileage invoicing](MILEAGE.md) for setup and limits. Payment application
+for invoices with billed mileage is blocked in this preview.
 
 Books helps you answer three questions when you open your books. What work
 can I bill? Who still owes me money? Which transactions need my attention?

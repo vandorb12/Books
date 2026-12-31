@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Mileage rates</h1>
+<p>{{ engagement.client.name }} · {{ engagement.description }}</p>
+<p>Each setting applies from its start date until the next setting. Choose a date
+on or before your earliest trip. Only trips selected for billing are charged.
+Saved invoice selections keep their rates.</p>
+<div class="card">
+{% for r in engagement.mileage_rates.all %}
+<p>From {{ r.effective }} · {{ r.get_schedule_display }} {% if r.dollars_per_mile %}${{ r.dollars_per_mile }}/mi{% endif %}</p>
+{% empty %}<p>Log only. No billing rate configured.</p>{% endfor %}
+<form method="post">{% csrf_token %}{{ form.as_p }}
+<button class="btn">Save mileage terms</button></form>
+</div>
+<h2>IRS business rates included in Books</h2>
+{% for start,end,rate in periods %}<p>{{ start }} – {{ end }} · ${{ rate }}/mi</p>{% endfor %}
+<p>Outside these dates, IRS pricing is unavailable.
+<a href="https://www.irs.gov/tax-professionals/standard-mileage-rates" rel="noreferrer">IRS source</a></p>
+<a href="{% url 'mileage_trip_list' %}">View trips</a>
+{% endblock %}

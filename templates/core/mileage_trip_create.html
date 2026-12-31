@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>Capture Mileage Trip</h1>
-<p class="muted">Rate and billable amount are not computed (OPEN-MILE-001). Only the trip facts are stored.</p>
+<p>Choose the engagement for mileage billing. You can select trips later on the invoice.</p>
 <form method="post">
   {% csrf_token %}
   {% for field in form %}

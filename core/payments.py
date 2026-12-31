@@ -596,6 +596,11 @@ def _validate_target(payment: ClientPayment, target) -> None:
         raise PaymentServiceError(
             f"Invoice {target.number or target.pk} belongs to a different client."
         )
+    if (target.document_snapshot or {}).get("mileage_cents"):
+        raise PaymentServiceError(
+            "This invoice includes mileage. Payment application is blocked until "
+            "Client Mileage Income posting is available."
+        )
     if target.status not in (INVOICE_STATUS_FINALIZED, INVOICE_STATUS_SUBMITTED):
         raise PaymentServiceError(
             f"Invoice {target.number or target.pk} is '{target.status}' and cannot receive a payment."

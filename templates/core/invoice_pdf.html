@@ -26,6 +26,7 @@ Issue date: {{ issue_date }}<br>Due date: {{ due_date }}
 <tr><td>{{ line.description }}{% if segment.day_kind == "weekend" %} (Weekend){% endif %}<br><span class="meta">{{ line.start }} to {{ line.end }}</span></td><td class="right">{{ segment.hours }}</td><td class="right">${{ segment.hourly_cents|div100 }}</td><td class="right">${{ segment.cents|div100 }}</td></tr>
 {% empty %}<tr><td>{{ line.description }}<br><span class="meta">{{ line.start }} to {{ line.end }}</span></td><td class="right">0.00</td><td></td><td class="right">$0.00</td></tr>{% endfor %}{% endfor %}
 {% if purchases %}<tr><td colspan="3">Reimbursements</td><td class="right">${{ reimbursements_cents|div100 }}</td></tr>{% endif %}
+{% if mileage_groups %}<tr><td colspan="3">Mileage · {% for g in mileage_groups %}{{ g.miles }} mi × ${{ g.rate }}/mi{% if not forloop.last %} + {% endif %}{% endfor %}</td><td class="right">${{ mileage_cents|div100 }}</td></tr>{% endif %}
 <tr class="total"><td colspan="3">TOTAL</td><td class="right">${{ total_cents|div100 }}</td></tr>
 </tbody></table>
 <div class="footer">

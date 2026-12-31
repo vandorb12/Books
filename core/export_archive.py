@@ -1694,7 +1694,7 @@ def _invoice_line_items_file(ctx):
             "allocated_hours": None,
             "line_cents": None,
             "entered_miles_snapshot": allocation.entered_miles_snapshot,
-            "rates": [], "created_at": allocation.created_at,
+            "rates": [allocation.pricing] if allocation.pricing else [], "created_at": allocation.created_at,
         })
     rows.sort(key=lambda row: (row["invoice_id"], row["item_type"], row["allocation_id"]))
     return _csv("invoice_line_items.csv", [

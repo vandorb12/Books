@@ -229,8 +229,8 @@ class MigrationJobTests(unittest.TestCase):
 
     def test_a_candidate_manifest_this_tree_cannot_account_for_is_refused(self):
         copied = self.fresh("candidate-mismatch")
-        unplanned = dict(self.candidate_manifest, migrations=MIGRATIONS + ["0070_invented_release"],
-                         migration_head="0070_invented_release", supported_sources=[PRIOR_HEAD])
+        unplanned = dict(self.candidate_manifest, migrations=MIGRATIONS + ["0098_invented_release"],
+                         migration_head="0098_invented_release", supported_sources=[PRIOR_HEAD])
         copied["candidate"].write_text(json.dumps(unplanned, sort_keys=True), encoding="utf-8")
         self.freeze(copied)
         with self.assertRaises(migration_job.MigrationError) as caught:

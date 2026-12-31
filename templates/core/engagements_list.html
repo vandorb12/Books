@@ -9,7 +9,7 @@
     {% for e in engagements %}
     <tr class="{% if not e.is_active %}inactive{% endif %}">
       <td><a href="{% url 'client_detail' e.client_id %}">{{ e.client.name }}</a></td>
-      <td><a href="{% url 'engagement_detail' e.pk %}">{{ e.description }}</a></td>
+      <td><a href="{% url 'engagement_detail' e.pk %}">{{ e.description }}</a><br><a href="{% url 'mileage_rates' e.pk %}">Mileage rates</a></td>
       <td>{{ e.expected_weekly_hours }}</td>
       <td>{% for r in e.rates.all %}{{ r }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td>
       <td>{% if e.is_active %}<span class="badge">active</span>{% else %}<span class="badge off">inactive</span>{% endif %}</td>

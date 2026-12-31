@@ -56,12 +56,13 @@
 {% endif %}
 
 {% if mileage_allocations %}
-<p><strong>Mileage</strong> ({{ mileage_allocations|length }} trip{{ mileage_allocations|length|pluralize }}): <em>Rate pending — support only, no charge</em></p>
+<p><strong>Mileage</strong> ({{ mileage_allocations|length }} trip{{ mileage_allocations|length|pluralize }}): {% if mileage_groups %}{% for g in mileage_groups %}{{ g.miles }} mi × ${{ g.rate }}/mi{% if not forloop.last %} + {% endif %}{% endfor %} = ${{ mileage_cents|div100 }}</p>
+<p class="alert">Payment application for mileage invoices is unavailable until mileage income posting is enabled.{% else %}Support only · no charge{% endif %}</p>
 {% endif %}
 
 <hr>
 <h3><strong>TOTAL: ${{ total_cents|div100 }}</strong></h3>
-<p>(Service: ${{ service_cents|div100 }} + Reimbursements: ${{ reimbursements_cents|div100 }})</p>
+<p>(Service: ${{ service_cents|div100 }} + Reimbursements: ${{ reimbursements_cents|div100 }}{% if mileage_groups %} + Mileage: ${{ mileage_cents|div100 }}{% endif %})</p>
 
 <form method="post" action="{% url 'invoice_finalize_confirm' draft.pk %}">
   {% csrf_token %}

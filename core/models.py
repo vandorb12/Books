@@ -728,12 +728,16 @@ class Invoice(Timestamped):
         return result["total"] or 0
 
     @property
-    def total_cents(self):
-        """Canonical invoice total: service + reimbursements (F5 fix).
+    def mileage_summary(self):
+        from .mileage import summarize_mileage
+        return summarize_mileage([{"miles": str(a.entered_miles_snapshot), **a.pricing}
+                                  for a in self.mileage_allocations.all()])
 
-        Pending mileage is NOT included (OPEN-MILE-001).
+    @property
+    def total_cents(self):
+        """Service, purchases and explicitly priced mileage only.
         """
-        return self.service_cents + self.reimbursements_cents
+        return self.service_cents + self.reimbursements_cents + self.mileage_summary["mileage_cents"]
 
 
 class InvoiceRevision(Timestamped):
@@ -1132,6 +1136,14 @@ class MileageTrip(Timestamped):
             )
 
     @property
+    def billing_quote(self):
+        from .mileage import quote
+        for allocation in self.allocations.all():
+            if allocation.is_active:
+                return allocation.pricing
+        return quote(self)
+
+    @property
     def odometer_difference(self):
         """Computed from odometer fields (for review, not substitution)."""
         if self.odometer_start is not None and self.odometer_end is not None:
@@ -1150,7 +1162,22 @@ class MileageTrip(Timestamped):
         return "draft"
 
 
+class MileageRate(models.Model):
+    engagement = models.ForeignKey(Engagement, on_delete=models.PROTECT, related_name="mileage_rates")
+    effective = models.DateField()
+    schedule = models.CharField(max_length=12, choices=[
+        ("irs", "IRS business"), ("custom", "Custom"), ("off", "Log only")])
+    dollars_per_mile = models.DecimalField(max_digits=8, decimal_places=4, null=True, blank=True)
+
+    class Meta:
+        ordering = ["-effective"]
+        constraints = [models.UniqueConstraint(fields=["engagement", "effective"],
+                                               name="unique_mileage_rate_start")]
+
+
 class MileageTripAllocation(models.Model):
+    pricing = models.JSONField(default=dict, blank=True)
+
     """Links a mileage trip to an invoice (draft or final).
 
     A trip can be allocated to exactly one invoice at a time.

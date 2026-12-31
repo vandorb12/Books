@@ -677,6 +677,24 @@ class ReceiptUploadForm(forms.Form):
 # --- M2-004: Mileage trip capture -------------------------------------------
 
 
+class MileageRateForm(forms.ModelForm):
+    class Meta:
+        from .models import MileageRate
+        model = MileageRate
+        fields = ["effective", "schedule", "dollars_per_mile"]
+        widgets = {"effective": forms.DateInput(attrs={"type": "date"})}
+        labels = {"effective": "Effective from (trip date)", "dollars_per_mile": "Custom dollars per mile"}
+
+    def clean(self):
+        data = super().clean()
+        if data.get("schedule") == "custom":
+            if (data.get("dollars_per_mile") or 0) <= 0:
+                self.add_error("dollars_per_mile", "Enter a positive rate.")
+        elif data.get("dollars_per_mile") is not None:
+            self.add_error("dollars_per_mile", "Leave blank unless choosing Custom.")
+        return data
+
+
 class MileageTripForm(forms.ModelForm):
     """Capture a personal vehicle mileage trip (no rate/amount)."""
 
