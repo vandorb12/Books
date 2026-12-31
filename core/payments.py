@@ -596,11 +596,6 @@ def _validate_target(payment: ClientPayment, target) -> None:
         raise PaymentServiceError(
             f"Invoice {target.number or target.pk} belongs to a different client."
         )
-    if (target.document_snapshot or {}).get("mileage_cents"):
-        raise PaymentServiceError(
-            "This invoice includes mileage. Payment application is blocked until "
-            "Client Mileage Income posting is available."
-        )
     if target.status not in (INVOICE_STATUS_FINALIZED, INVOICE_STATUS_SUBMITTED):
         raise PaymentServiceError(
             f"Invoice {target.number or target.pk} is '{target.status}' and cannot receive a payment."
@@ -742,7 +737,7 @@ def reviewed_pool_headroom_cents(payment, funding_kind) -> int | None:
     pools = {
         FUNDING_KIND_CREDIT: reviewed["credit_cents"],
         FUNDING_KIND_ADVANCE: reviewed["advance_cents"],
-        FUNDING_KIND_DIRECT: reviewed["service_cents"] + reviewed["reimbursement_cents"],
+        FUNDING_KIND_DIRECT: reviewed["service_cents"] + reviewed["reimbursement_cents"] + reviewed.get("mileage_cents", 0),
     }
     if funding_kind not in pools:
         return None
@@ -759,7 +754,70 @@ def _reviewed_component_cents(value, *, label: str) -> int:
     return whole_cents(value, label=label)
 
 
-def _component_fact(status, service_cents, reimbursement_cents) -> tuple:
+INCOME_PARTS = ("service_cents", "reimbursement_cents", "mileage_cents")
+
+
+def remaining_invoice_parts(invoice):
+    snapshot = invoice.document_snapshot or {}
+    remaining = dict(zip(INCOME_PARTS, (
+        int(invoice.frozen_service_cents or 0), int(invoice.frozen_reimbursements_cents or 0),
+        int(snapshot.get("mileage_cents", 0)))))
+    for app in PaymentApplication.objects.filter(invoice=invoice, status=APPLICATION_APPLIED,
+                                                  payment__status=CLIENT_PAYMENT_RECEIVED):
+        if app.component_review_status != COMPONENT_REVIEWED:
+            raise PaymentServiceError("Review earlier payment splits before allocating mileage.")
+        for part in INCOME_PARTS:
+            remaining[part] -= getattr(app, part) or 0
+    if min(remaining.values()) < 0 or sum(remaining.values()) != invoice_balance_cents(invoice):
+        raise PaymentServiceError("Invoice components need review before applying mileage.")
+    return remaining
+
+
+def suggest_invoice_split(invoice, amount):
+    """Largest remainders distribute leftover cents. This function never posts."""
+    parts = remaining_invoice_parts(invoice)
+    total = sum(parts.values())
+    if not 0 < amount <= total:
+        return None
+    split = {key: amount * value // total for key, value in parts.items()}
+    order = sorted(parts, key=lambda k: amount * parts[k] % total, reverse=True)
+    for key in order[:amount - sum(split.values())]:
+        split[key] += 1
+    return split
+
+
+def _validate_mileage_draws(payment, reviewed, entries):
+    available = {k: (reviewed or {}).get(k, 0) for k in INCOME_PARTS}
+    if available["mileage_cents"]:
+        for app in payment.applications.filter(status=APPLICATION_APPLIED, funding_kind=FUNDING_KIND_DIRECT):
+            if app.component_review_status != COMPONENT_REVIEWED:
+                raise PaymentServiceError("Earlier applications need a reviewed split.")
+            for key in INCOME_PARTS:
+                available[key] -= getattr(app, key) or 0
+    for row in entries:
+        invoice = row["target"]
+        priced = isinstance(invoice, Invoice) and (invoice.document_snapshot or {}).get("mileage_cents")
+        direct = row["funding_kind"] == FUNDING_KIND_DIRECT
+        if row["mileage_cents"] and not priced:
+            raise PaymentServiceError("Mileage must be linked to an invoice with a mileage charge.")
+        if not priced and not ((reviewed or {}).get("mileage_cents") and direct):
+            continue
+        if not direct or row["component_review_status"] != COMPONENT_REVIEWED:
+            raise PaymentServiceError(
+                "For mileage, use Review ledger split on the receipt first, then enter the "
+                "service, purchase and mileage amounts from that direct payment."
+            )
+        if priced:
+            remaining = remaining_invoice_parts(invoice)
+            if any(row[k] > remaining[k] for k in INCOME_PARTS):
+                raise PaymentServiceError("The split exceeds a remaining invoice component.")
+        for key in INCOME_PARTS:
+            available[key] -= row[key]
+        if min(available.values()) < 0:
+            raise PaymentServiceError("The split exceeds a reviewed receipt component.")
+
+
+def _component_fact(status, service_cents, reimbursement_cents, mileage_cents) -> tuple:
     """One row's reviewed-split fact, normalized for exact replay comparison
     (C2a remediation F1): the review status and both component amounts must
     match stored values cent-for-cent; None (never stated) is distinct from 0
@@ -768,6 +826,7 @@ def _component_fact(status, service_cents, reimbursement_cents) -> tuple:
         status,
         -1 if service_cents is None else int(service_cents),
         -1 if reimbursement_cents is None else int(reimbursement_cents),
+        int(mileage_cents or 0),
     )
 
 
@@ -908,16 +967,18 @@ def _apply_payment_atomic(
 
         # Exact reviewed components, or none at all: a partial or inferred split is
         # refused (OPEN M4-PAY-001 forbids automatic allocation).
-        if item.get("service_cents") is not None or item.get("reimbursement_cents") is not None:
+        if any(item.get(k) is not None for k in ("service_cents", "reimbursement_cents", "mileage_cents")):
+            mileage = _reviewed_component_cents(item.get("mileage_cents", 0), label="client mileage")
+            item["mileage_cents"] = mileage
             service = _reviewed_component_cents(
                 item.get("service_cents"), label="reviewed service amount"
             )
             reimbursement = _reviewed_component_cents(
                 item.get("reimbursement_cents"), label="reviewed reimbursement amount"
             )
-            if service + reimbursement != amount:
+            if service + reimbursement + mileage != amount:
                 raise PaymentServiceError(
-                    f"Reviewed components total {service + reimbursement} but this "
+                    f"Reviewed components total {service + reimbursement + mileage} but this "
                     f"application is {amount}; nothing is inferred to fill the gap."
                 )
             item["component_review_status"] = COMPONENT_REVIEWED
@@ -927,6 +988,7 @@ def _apply_payment_atomic(
             item["component_review_status"] = COMPONENT_UNREVIEWED
             item["service_cents"] = None
             item["reimbursement_cents"] = None
+            item["mileage_cents"] = None
 
         if item["component_review_status"] == COMPONENT_REVIEWED and accepted_review is None:
             # The cash and reviewed income of this receipt are not in the ledger
@@ -982,7 +1044,7 @@ def _apply_payment_atomic(
                     _component_fact(
                         item["component_review_status"],
                         item["service_cents"],
-                        item["reimbursement_cents"],
+                        item["reimbursement_cents"], item["mileage_cents"],
                     )
                 )
             existing_sig: dict[tuple, dict] = {}
@@ -1001,7 +1063,7 @@ def _apply_payment_atomic(
                 entry["kinds"].add(app.funding_kind)
                 entry["components"].append(
                     _component_fact(
-                        app.component_review_status, app.service_cents, app.reimbursement_cents
+                        app.component_review_status, app.service_cents, app.reimbursement_cents, app.mileage_cents
                     )
                 )
             if set(requested_sig) != set(existing_sig):
@@ -1148,6 +1210,7 @@ def _apply_payment_atomic(
                 "funding_kind": item.get("funding_kind", FUNDING_KIND_DIRECT),
                 "component_review_status": item["component_review_status"],
                 "service_cents": 0 if item["component_review_status"] == COMPONENT_REVIEWED else None,
+                "mileage_cents": 0 if item["component_review_status"] == COMPONENT_REVIEWED else None,
                 "reimbursement_cents": 0 if item["component_review_status"] == COMPONENT_REVIEWED else None,
                 "note": (item.get("note") or "").strip(),
             },
@@ -1163,11 +1226,14 @@ def _apply_payment_atomic(
         if entry["component_review_status"] == COMPONENT_REVIEWED:
             # Each item's components already equal its own amount, so the merged
             # components still equal the merged amount exactly.
+            entry["mileage_cents"] += item["mileage_cents"]
             entry["service_cents"] = (entry["service_cents"] or 0) + (item["service_cents"] or 0)
             entry["reimbursement_cents"] = (
                 entry["reimbursement_cents"] or 0
             ) + (item["reimbursement_cents"] or 0)
         entry["amount"] += int(item["amount_cents"])
+
+    _validate_mileage_draws(payment, accepted_review, list(per_target.values()))
 
     # Per-target cap against the current confirmed coverage, read after the
     # reservation so it reflects any application a concurrent writer has already
@@ -1220,6 +1286,7 @@ def _apply_payment_atomic(
             component_review_status=entry["component_review_status"],
             service_cents=entry["service_cents"],
             reimbursement_cents=entry["reimbursement_cents"],
+            mileage_cents=entry["mileage_cents"],
             component_note=entry["note"],
             request_id=request_id,
         )
@@ -1443,6 +1510,16 @@ def reverse_payment(payment: ClientPayment, reason: str, *, actor: str = "owner"
 
     for application in payment.applications.filter(status=APPLICATION_APPLIED):
         reverse_application(application, f"Reversal of payment {payment.pk}: {reason.strip()}", actor=actor)
+
+    from .models import ReceiptComponentReview
+    mileage_review = ReceiptComponentReview.objects.filter(payment=current, mileage_cents__gt=0).first()
+    if mileage_review:
+        lc.reverse_to_no_post(
+            mileage_review.event_key, target_revision=mileage_review.revision,
+            actor=actor, reason=reason.strip(), economic_date=timezone.localdate(),
+            currency=current.currency, source_refs=[lm._ref("m3_receipt", current.pk)],
+            decision_entry_type=JOURNAL_ENTRY_NORMAL,
+        )
 
     reversed_rows = ClientPayment.objects.filter(
         pk=payment.pk, status__in=(CLIENT_PAYMENT_PENDING, CLIENT_PAYMENT_RECEIVED)

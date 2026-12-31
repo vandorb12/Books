@@ -802,7 +802,7 @@ def payment_funds_summary(payment: ClientPayment) -> dict:
             (
                 FUNDING_KIND_DIRECT,
                 "reviewed service money",
-                reviewed["service_cents"] + reviewed["reimbursement_cents"],
+                reviewed["service_cents"] + reviewed["reimbursement_cents"] + reviewed.get("mileage_cents", 0),
             ),
         ):
             if pool_cents <= 0:

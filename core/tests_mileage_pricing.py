@@ -50,10 +50,8 @@ class MileagePricingTests(TestCase):
         self.assertIn("2.00 mi × $0.725/mi", html)
         self.assertIn("12.50 mi × $0.760/mi", html)
         self.assertIn("$10.95", html)
-        from .payments import _validate_target, PaymentServiceError
-        from .models import ClientPayment
-        with self.assertRaisesMessage(PaymentServiceError, "Client Mileage Income"):
-            _validate_target(ClientPayment(client=self.customer), issued)
+        from .payments import suggest_invoice_split
+        self.assertEqual(suggest_invoice_split(issued, 401095)["mileage_cents"], 1095)
         from .invoice_revisions import recalculate
         snap = issued.document_snapshot
         next(t for t in snap["trips"] if t["trip_id"] == a.pk)["miles"] = "2.00"

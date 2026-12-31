@@ -57,7 +57,8 @@ from .models import (
     HistoricalBatchCorrection,
     LedgerAccount,
 )
-from .receipt_review_forms import COMPONENTS, CENTS_FIELDS, money_text
+from .historical_batch_forms import _COMPONENTS as COMPONENTS, CENTS_FIELDS
+from .receipt_review_forms import money_text
 
 PREVIEW_SIGNER_SALT = "core.historical_batch_views.historical_backfill_preview"
 CORRECTION_PREVIEW_SIGNER_SALT = "core.historical_batch_views.historical_backfill_correction_preview"

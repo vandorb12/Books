@@ -1673,7 +1673,9 @@ class ReviewReasonMigrationTests(SimpleTestCase):
         reviewed = ("core", "0069_reviewed_prices")
         book_setup = ("core", "0070_book_setup")
         pricing = ("core", "0071_mileage_pricing")
-        self.assertEqual(loader.graph.leaf_nodes("core"), [pricing])
+        income = ("core", "0072_mileage_income")
+        self.assertEqual(loader.graph.leaf_nodes("core"), [income])
+        self.assertEqual(loader.disk_migrations[income].dependencies, [pricing])
         self.assertEqual(loader.disk_migrations[pricing].dependencies, [book_setup])
         for op in loader.disk_migrations[pricing].operations:
             self.assertIn(getattr(op, "model_name", op.name).lower(), {"mileagerate", "mileagetripallocation"})

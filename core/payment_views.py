@@ -258,6 +258,7 @@ def payment_apply(request, pk):
                     # partial split, so nothing here is inferred.
                     entry["service_cents"] = row["service_cents"]
                     entry["reimbursement_cents"] = row["reimbursement_cents"]
+                    entry["mileage_cents"] = row.get("mileage_cents", 0)
                 entries.append(entry)
             try:
                 # C1/C3: the whole reviewed batch — every target and every funding
@@ -368,6 +369,7 @@ def payment_apply(request, pk):
             # A reviewed receipt always states its own components, even when a
             # pool is already fully spent, so the columns match the form fields.
             "reviewed_components": form.reviewed is not None,
+            "mileage_split": form.reviewed if (form.reviewed or {}).get("mileage_cents") else None,
             "credits": [
                 {"credit": c, "remaining_cents": correction_credit_remaining(c)}
                 for c in form.credits

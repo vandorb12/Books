@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "release": "0.1.1-preview",
+  "release": "0.1.1",
   "status": "public source preview",
-  "lineage": "Mileage invoice preview based on Books v0.1, fresh installations only",
+  "lineage": "Books v0.1.1 mileage billing and receipts",
   "source_commit": null,
-  "source_tag": null,
-  "app_version": "0.1.1-preview",
+  "source_tag": "v0.1.1",
+  "app_version": "0.1.1",
   "platform_claim": "none",
   "migration_app": "core",
-  "migration_head": "0071_mileage_pricing",
+  "migration_head": "0072_mileage_income",
   "migrations": [
     "0001_initial",
     "0002_seed_expense_categories",
@@ -80,9 +80,12 @@
     "0068_undated_correction_price",
     "0069_reviewed_prices",
     "0070_book_setup",
-    "0071_mileage_pricing"
+    "0071_mileage_pricing",
+    "0072_mileage_income"
   ],
-  "supported_sources": [],
-  "supported_sources_status": "Fresh installs only",
-  "notes": "Restore with the matching release and verified backup. No supported upgrade sources."
+  "supported_sources": [
+    "0070_book_setup"
+  ],
+  "supported_sources_status": "v0.1 via a verified recovery copy and maintenance migration only",
+  "notes": "Preserve the original release and backups. Never initialize an existing book."
 }

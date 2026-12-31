@@ -302,14 +302,13 @@ class ReceiptReviewServiceTests(TestCase):
                 self._prepare(r, comps)
         self._nothing_written()
 
-    def test_mileage_component_refused_by_name_never_service_fallback(self):
-        r = self._receipt(12000, request_id="req-mileage")
-        comps = self._comps(service=9000)
-        comps["mileage_cents"] = 3000
-        with self.assertRaises(rr.ReceiptReviewBlocked) as cm:
-            self._prepare(r, comps)
-        self.assertIn(rr.MILEAGE_BLOCKED, cm.exception.missing_facts)
-        self._nothing_written()
+    def test_mileage_component_has_a_dedicated_credit(self):
+        payment = self._receipt(12000, request_id="req-mileage")
+        parts = dict(self._comps(service=9000), mileage_cents=3000)
+        result, _ = self._confirm(payment, parts)
+        self._expect(result.entry_id, [(self.bank_code, "debit", 12000),
+                     (REVENUE, "credit", 9000), ("4110", "credit", 3000)])
+        self.assertEqual(self._review(payment).mileage_cents, 3000)
 
     def test_missing_destination_or_date_stays_needs_review(self):
         r1 = self._receipt(12000, request_id="req-dest", destination=None)

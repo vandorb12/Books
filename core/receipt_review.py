@@ -97,9 +97,8 @@ from .models import (
     StatementReconciliation,
 )
 
-# The four owner-explicit components of one receipt. There is deliberately no
-# mileage component: M4-MILE-001 stays OPEN and mileage is refused by name.
-COMPONENT_FIELDS = ("service_cents", "reimbursement_cents", "credit_cents", "advance_cents")
+# Contract mileage is reviewed separately from purchases and service.
+COMPONENT_FIELDS = ("mileage_cents", "service_cents", "reimbursement_cents", "credit_cents", "advance_cents")
 
 RECEIPT_REVIEW_STRATEGY = "receipt_review_posting"
 
@@ -216,7 +215,7 @@ def _canonical_components(components):
         if name in components:
             out[name] = _clean_component(name, components[name])
         else:
-            out[name] = None
+            out[name] = 0 if name == "mileage_cents" else None
     return out
 
 
@@ -642,6 +641,10 @@ def _build_plan(payment, components, *, using="default", has_accepted_review=Fal
     elif not unresolved and purpose == FUND_PURPOSE_SERVICE_ADVANCE and not canonical["advance_cents"]:
         blocked.append(CONFLICTING_PURPOSE)
 
+    if canonical["mileage_cents"] and not has_accepted_review and payment.applications.filter(status="applied").exists():
+        raise ReceiptReviewBlocked(
+            "Reverse prior applications before assigning mileage income to this receipt."
+        )
     requests = []
     if MISSING_DESTINATION not in missing:
         try:
@@ -828,6 +831,7 @@ def _components_of(review):
         return None
     return {
         "service_cents": review.service_cents,
+        "mileage_cents": review.mileage_cents,
         "reimbursement_cents": review.reimbursement_cents,
         "credit_cents": review.credit_cents,
         "advance_cents": review.advance_cents,
@@ -1113,6 +1117,7 @@ def _confirm_once(
         result = lm.post_receipt(
             payment=fresh,
             service_cents=canonical["service_cents"],
+            mileage_cents=canonical["mileage_cents"],
             reimbursement_cents=canonical["reimbursement_cents"],
             credit_cents=canonical["credit_cents"],
             advance_cents=canonical["advance_cents"],
@@ -1159,6 +1164,7 @@ def _confirm_once(
         received_on=fresh.received_on,
         destination_account_id=fresh.destination_account_id,
         service_cents=canonical["service_cents"],
+        mileage_cents=canonical["mileage_cents"],
         reimbursement_cents=canonical["reimbursement_cents"],
         credit_cents=canonical["credit_cents"],
         advance_cents=canonical["advance_cents"],

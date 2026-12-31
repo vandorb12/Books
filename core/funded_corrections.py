@@ -334,6 +334,11 @@ def propose_funded_correction(
     from .corrections import CorrectionServiceError, _build_replacement
     from .invoice_revisions import recalculate
 
+    if (original.document_snapshot or {}).get("mileage_cents"):
+        raise FundedCorrectionError(
+            "Reverse the payment applications before correcting a funded mileage invoice. "
+            "Review the receipt split before reapplying it."
+        )
     if not reason or not str(reason).strip():
         raise FundedCorrectionError("A correction reason is required.")
     if not actor:

@@ -80,7 +80,7 @@ class PaymentApplyForm(forms.Form):
 
     # Named reviewed pool -> (label, the reviewed component it is capped by).
     REVIEWED_POOLS = {
-        SOURCE_RECEIPT_DIRECT: ("Receipt's own reviewed service money", "service"),
+        SOURCE_RECEIPT_DIRECT: ("Reviewed direct payment (service, purchases and mileage)", "service"),
         SOURCE_RECEIPT_CREDIT: ("Reviewed client credit", "credit"),
         SOURCE_RECEIPT_ADVANCE: ("Reviewed service advance", "advance"),
     }
@@ -144,7 +144,7 @@ class PaymentApplyForm(forms.Form):
                     }[component]
                 ]
                 if component == "service":
-                    pool_cents += self.reviewed["reimbursement_cents"]
+                    pool_cents += self.reviewed["reimbursement_cents"] + self.reviewed.get("mileage_cents", 0)
                 if pool_cents > 0:
                     self.pool_headroom[source] = reviewed_pool_headroom_cents(
                         payment, self.pool_funding_kind[source]
@@ -196,7 +196,11 @@ class PaymentApplyForm(forms.Form):
                 # Exact reviewed components of this application, or none at all.
                 service_key = f"service_{kind}_{target.pk}"
                 reimb_key = f"reimb_{kind}_{target.pk}"
-                self.component_keys[(kind, target.pk)] = (service_key, reimb_key)
+                miles_key = f"mileage_{kind}_{target.pk}"
+                self.component_keys[(kind, target.pk)] = (service_key, reimb_key, miles_key)
+                self.fields[miles_key] = forms.DecimalField(
+                    required=False, max_digits=12, decimal_places=2, min_value=Decimal("0"),
+                    label=f"Client Mileage Income (USD) for {label}")
                 self.fields[service_key] = forms.DecimalField(
                     required=False,
                     max_digits=12,
@@ -253,15 +257,17 @@ class PaymentApplyForm(forms.Form):
                 )
             service_cents = None
             reimbursement_cents = None
+            mileage_cents = None
             if self.reviewed is not None:
-                service_key, reimb_key = self.component_keys[(kind, target.pk)]
-                stated = [data.get(service_key), data.get(reimb_key)]
+                service_key, reimb_key, miles_key = self.component_keys[(kind, target.pk)]
+                stated = [data.get(service_key), data.get(reimb_key), data.get(miles_key)]
                 if any(v is not None and str(v).strip() != "" for v in stated):
                     # Exact components or none: a partial split is refused, never
                     # completed by inference (OPEN M4-PAY-001). A component may be
                     # zero — the reviewed split can be entirely one kind — so this
                     # parse allows zero where an application amount may not.
                     try:
+                        mileage_cents = component_dollars_to_cents(stated[2] or 0, label="mileage component")
                         service_cents = (
                             component_dollars_to_cents(stated[0], label="service component")
                             if stated[0] not in (None, "")
@@ -274,9 +280,9 @@ class PaymentApplyForm(forms.Form):
                         )
                     except PaymentServiceError as exc:
                         raise forms.ValidationError(str(exc))
-                    if service_cents + reimbursement_cents != cents:
+                    if service_cents + reimbursement_cents + mileage_cents != cents:
                         raise forms.ValidationError(
-                            f"Reviewed components total ${(service_cents + reimbursement_cents) / 100:.2f} "
+                            f"Reviewed components total ${(service_cents + reimbursement_cents + mileage_cents) / 100:.2f} "
                             f"but this application is ${cents / 100:.2f}; state both parts exactly."
                         )
             if source == self.SOURCE_OTHER:
@@ -301,6 +307,7 @@ class PaymentApplyForm(forms.Form):
                         "pool": source,
                         "service_cents": service_cents,
                         "reimbursement_cents": reimbursement_cents,
+                        "mileage_cents": mileage_cents,
                     }
                 )
             else:
@@ -315,6 +322,7 @@ class PaymentApplyForm(forms.Form):
                         "pool": None,
                         "service_cents": service_cents,
                         "reimbursement_cents": reimbursement_cents,
+                        "mileage_cents": mileage_cents,
                     }
                 )
                 credit_totals[credit.pk] = credit_totals.get(credit.pk, 0) + cents

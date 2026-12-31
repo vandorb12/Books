@@ -912,8 +912,8 @@ class Ubuntu26KitTests(unittest.TestCase):
         self.assertIn("Ubuntu 26.04 amd64 only", self.html)
         self.assertIn("reset();", self.html, "the page would label a payload this kit does not build")
         texts = page_control(self.html)
-        self.assertIn("Version: 0.1\n", texts["control"])
-        self.assertIn("books-preview_0.1_amd64.deb", self.html)
+        self.assertIn("Version: 0.1.1\n", texts["control"])
+        self.assertIn("books-preview_0.1.1_amd64.deb", self.html)
         self.assertIn('"$ID:$VERSION_ID" = ubuntu:26.04', texts["preinst"])
         self.assertIn("Depends: python3.14, libpython3.14-stdlib, systemd, ca-certificates", texts["control"])
         self.assertIn("Description: Books private installation preview for Ubuntu 26.04", texts["control"])
@@ -963,8 +963,8 @@ class Ubuntu26KitTests(unittest.TestCase):
         if self.canonical:
             self.assertEqual(used, TARGET_26["lock"], "the canonical 3.14 lock is no longer the one named")
         self.assertEqual(self.manifest["platform_claim"], "none")
-        self.assertEqual(self.manifest["supported_sources"], [])
-        self.assertIn("Fresh installs only", self.manifest["supported_sources_status"])
+        self.assertEqual(self.manifest["supported_sources"], ["0070_book_setup"])
+        self.assertIn("verified recovery copy", self.manifest["supported_sources_status"])
         self.assertEqual(self.manifest["migration_head"], build.release_manifest()["migration_head"])
         names = [entry["name"] for entry in self.manifest["artifacts"]]
         self.assertEqual(names, ["Prepare Books.html", "Books-Ubuntu-26.04.payload"])

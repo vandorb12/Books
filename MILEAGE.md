@@ -1,9 +1,4 @@
-# Mileage invoice preview for Books v0.1
-
-This change covers invoicing. Payment application for invoices with a
-mileage charge is blocked pending separate mileage income posting. If you
-need to apply a payment immediately, wait for that support before issuing.
-No vehicle deduction is calculated.
+# Mileage invoicing and payments
 
 1. Open **More → Engagements → Mileage rates** on the relevant engagement.
    Choose **IRS business** or **Custom** and set the start date on or before
@@ -26,13 +21,23 @@ Two one-mile trips in June 2026 plus 12.50 miles in July cost
 (2 × $0.725) + (12.50 × $0.760) = $10.95. Books rounds the combined mileage
 once to cents, with half cents rounded up.
 
-## Installation boundary
+## When the client pays
 
-This source preview adds Django migration 0071. It creates a dated policy
-table and adds empty pricing metadata to existing trip allocations. It
-does not reprice existing records. Test on a separate restored copy first.
-Use the same Python environment and data directory as that copy and run
-`python manage.py migrate` before starting the updated application.
-Inspect a draft, its PDF and a historical invoice before using the patch.
-Keep the original database and document storage together with the prior
-code for rollback. The original v0.1 download is unchanged.
+1. Record the receipt in Payments and confirm the actual date and account.
+2. Choose **Review ledger split**. For a payment covering one mileage
+   invoice, select **Use split** for its number. The suggestion uses the
+   remaining service, purchase and mileage balances. Verify or change it,
+   including any credit or advance, and preview the journal before confirming.
+   For several invoices, enter the combined agreed amounts yourself.
+3. Choose **Apply to invoices**, select the reviewed direct payment and enter
+   the amount and components for each invoice. The split is checked against
+   both the receipt and invoice. A partial payment leaves the balance open.
+4. Check the invoice balance and the receipt's journal entry. Client Mileage
+   Income is account 4110. Applying the money does not recognize it again.
+   Personal deposits use the existing owner draw treatment. No vehicle
+   deduction is calculated.
+
+Mileage charges use direct receipts. Correction credits or advances cannot
+fund these invoices. Reverse applications before correcting a funded mileage
+invoice. A receipt reversal reverses the entire posted receipt. Only use it
+when the receipt itself was wrong. Keep supporting evidence.

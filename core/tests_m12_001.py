@@ -168,14 +168,14 @@ class ReleaseManifestTests(unittest.TestCase):
         self.assertEqual(MANIFEST["migration_head"], actual[-1])
         self.assertEqual(MANIFEST["migration_app"], "core")
 
-    def test_first_candidate_is_fresh_only_and_makes_no_platform_claim(self):
-        self.assertIsNone(MANIFEST["source_tag"])
+    def test_mileage_release_only_accepts_v01_and_makes_no_platform_claim(self):
+        self.assertEqual(MANIFEST["source_tag"], "v0.1.1")
         self.assertIsNone(MANIFEST["source_commit"])
-        self.assertEqual(MANIFEST["release"], "0.1.1-preview")
+        self.assertEqual(MANIFEST["release"], "0.1.1")
         self.assertEqual(MANIFEST["app_version"], MANIFEST["release"])
         self.assertEqual(MANIFEST["platform_claim"], "none")
-        self.assertEqual(MANIFEST["supported_sources"], [])
-        self.assertIn("Fresh installs only", MANIFEST["supported_sources_status"])
+        self.assertEqual(MANIFEST["supported_sources"], ["0070_book_setup"])
+        self.assertIn("verified recovery copy", MANIFEST["supported_sources_status"])
 
     def test_manifest_with_a_head_that_is_not_in_its_set_is_unusable(self):
         broken = dict(MANIFEST, migration_head="0070_invented")

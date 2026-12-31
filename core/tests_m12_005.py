@@ -308,6 +308,26 @@ class ReturnToServiceTests(unittest.TestCase):
 
     # --- the operator gate and the reopen ---------------------------------------------
 
+    def test_v01_mileage_upgrade_rehearses_then_reopens(self):
+        original = "0070_book_setup"
+        names = MANIFEST["migrations"]
+        self.prior_manifest = dict(MANIFEST, migrations=names[:names.index(original)+1],
+                                   migration_head=original, release="0.1", supported_sources=[])
+        self.candidate_manifest = dict(MANIFEST, release="0.1.1", supported_sources=[original])
+        self.books = {"prior": self.build_book("original-v01", self.prior_manifest, original)}
+        copied, destination = self.prepared("mileage-v01")
+        documents = document_digests(copied["state"])
+        invoices = query(copied, "SELECT id, frozen_total_cents FROM core_invoice")
+        plan = self.job(copied, destination)
+        self.assertEqual(self.applied(copied)[-1], original)
+        self.assertEqual(self.job(copied, destination, plan["approval"])["conversion"], "converted")
+        self.assertEqual(self.return_service(copied)["return"], "reopened")
+        self.assertEqual(self.applied(copied)[-1], "0072_mileage_income")
+        self.assertEqual(documents, document_digests(copied["state"]))
+        self.assertEqual(invoices, query(copied, "SELECT id, frozen_total_cents FROM core_invoice"))
+        self.assertEqual(len(query(copied, "SELECT name FROM sqlite_master WHERE type='trigger' "
+                                   "AND tbl_name='ledger_receipt_component_review'")), 2)
+
     def test_a_validated_conversion_returns_to_service_exactly_once(self):
         copied, destination, plan, done = self.converted("return-once")
         before = self.applied(copied)
