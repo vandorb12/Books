@@ -23,6 +23,11 @@
 <p>Received <strong>${{ payment.amount_cents|cents }}</strong> on {{ payment.received_on }} into {{ payment.destination_account.name }}.
 Unapplied funds: <strong>${{ available_cents|cents }}</strong>.</p>
 
+{% if not reviewed_components %}
+<p>Paying for mileage? <a href="{% url 'receipt_review' payment.pk %}">Review ledger split</a> first for a suggested split.</p>
+{% elif mileage_split %}
+<p>Reviewed direct payment · Service ${{ mileage_split.service_cents|cents }} · Purchases ${{ mileage_split.reimbursement_cents|cents }} · Mileage ${{ mileage_split.mileage_cents|cents }}. Enter the amounts being applied below.</p>
+{% endif %}
 {% if reviewed_pools %}
 <p class="muted">This receipt's components are owner-reviewed. Its own funding pools, each with its own limit (not the receipt total):
   {% for pool in reviewed_pools %}<strong>{{ pool.label }}: ${{ pool.available_cents|cents }}</strong>{% if not forloop.last %} · {% endif %}{% endfor %}.
@@ -58,7 +63,7 @@ Unapplied funds: <strong>${{ available_cents|cents }}</strong>.</p>
   </p>
   <button class="btn secondary" type="submit" name="suggest" value="1">Suggest earliest due first</button>
   <table class="apply-rows">
-    <thead><tr><th>Target</th><th>Client</th><th>Due date</th><th>Remaining balance</th><th>Apply (USD)</th><th>Funding source</th>{% if reviewed_components %}<th>of which service (USD)</th><th>of which reimbursement (USD)</th>{% endif %}</tr></thead>
+    <thead><tr><th>Target</th><th>Client</th><th>Due date</th><th>Remaining balance</th><th>Apply (USD)</th><th>Funding source</th>{% if reviewed_components %}<th>of which service (USD)</th><th>of which reimbursement (USD)</th><th>of which mileage (USD)</th>{% endif %}</tr></thead>
     <tbody>
       {% for row in preview %}
       <tr>
@@ -87,6 +92,10 @@ Unapplied funds: <strong>${{ available_cents|cents }}</strong>.</p>
           <label class="mobile-label" for="{{ row.component_fields.1.id_for_label }}">Reimbursement (USD)</label>
           {{ row.component_fields.1 }}
           {% if row.component_fields.1.errors %}<span class="field-errors">{{ row.component_fields.1.errors|striptags }}</span>{% endif %}
+        </td>
+        <td>
+          <label class="mobile-label" for="{{ row.component_fields.2.id_for_label }}">Mileage (USD)</label>
+          {{ row.component_fields.2 }}{{ row.component_fields.2.errors }}
         </td>
         {% endif %}
       </tr>

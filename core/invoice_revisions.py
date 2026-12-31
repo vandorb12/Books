@@ -153,7 +153,7 @@ class RevisionForm(forms.Form):
                 initial=Decimal(purchase["cents"]) / 100, label=f"Reimbursement amount: {purchase['description']}")
         for trip in snap["trips"]:
             self.fields[f"trip_{trip['allocation_id']}"] = forms.DecimalField(max_digits=8, decimal_places=2, min_value=0,
-                initial=trip["miles"], label=f"Miles for trip #{trip['trip_id']} (rate pending)")
+                initial=trip["miles"], label=f"Miles for trip #{trip['trip_id']}")
 
     def clean(self):
         from .corrections import CorrectionServiceError
@@ -226,7 +226,11 @@ def recalculate(snapshot):
         line["cents"] = total
     snapshot["service_cents"] = sum(line["cents"] for line in snapshot["service_lines"])
     snapshot["reimbursements_cents"] = sum(p["cents"] for p in snapshot["purchases"])
-    snapshot["total_cents"] = snapshot["service_cents"] + snapshot["reimbursements_cents"]
+    from .mileage import summarize_mileage
+    if any(t.get("rate") for t in snapshot["trips"]):
+        snapshot.update(summarize_mileage(snapshot["trips"]))
+    snapshot["total_cents"] = (snapshot["service_cents"] + snapshot["reimbursements_cents"]
+                               + snapshot.get("mileage_cents", 0))
 
 
 @transaction.atomic

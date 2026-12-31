@@ -12,8 +12,7 @@ Scope and gates:
   post_event commands. Automatic/proportional component allocation is OPEN
   M4-PAY-001 and is never invented here: an adapter requires the reviewed
   amounts and refuses when they are missing.
-- Mileage mapping is blocked (OPEN M4-MILE-001). `post_mileage_receipt` refuses
-  and never falls back to service income.
+- Reviewed mileage posts within the receipt. A standalone second receipt is refused.
 - Personal-only activity produces an explicit no-business-posting decision,
   never an empty or guessed journal (M0_ACCOUNTING_CONTRACT 2, M4-002 no-post).
 - Personal funding settles the business side against Owner Contribution; personal
@@ -53,6 +52,7 @@ CODE_CLIENT_CREDITS = "2100"
 CODE_OWNER_CONTRIBUTIONS = "3100"
 CODE_OWNER_DRAWS = "3200"
 CODE_SERVICE_REVENUE = "4000"
+CODE_CLIENT_MILEAGE = "4110"
 CODE_CLIENT_REIMBURSEMENTS = "4100"
 CODE_INTEREST_INCOME = "4200"
 
@@ -263,6 +263,7 @@ def receipt_line_requests(
     *,
     service_cents=0,
     reimbursement_cents=0,
+    mileage_cents=0,
     credit_cents=0,
     advance_cents=0,
     using="default",
@@ -282,7 +283,7 @@ def receipt_line_requests(
             "posting (LOCKED M3-DEST-001)."
         )
     currency = payment.currency
-    total = service_cents + reimbursement_cents + credit_cents + advance_cents
+    total = service_cents + reimbursement_cents + mileage_cents + credit_cents + advance_cents
     if total <= 0:
         # No reviewed component amounts, no effect. A preview of an unreviewed
         # receipt shows nothing rather than a zero-amount line (post_receipt
@@ -319,6 +320,17 @@ def receipt_line_requests(
             "currency": currency,
             "memo": "service revenue",
             "link_pending": False,
+        })
+    if mileage_cents:
+        if (type(mileage_cents) is not int or mileage_cents < 0
+                or not LedgerAccount.objects.using(using).filter(
+                    code=CODE_CLIENT_MILEAGE, role="income_mileage", category="income",
+                    posting_allowed=True, is_active=True, currency=currency).exists()):
+            raise MappingBlocked("Check the Client Mileage Income account and reviewed cents.")
+        requests.append({
+            "code": CODE_CLIENT_MILEAGE, "direction": JOURNAL_DIRECTION_CREDIT,
+            "amount_cents": mileage_cents, "currency": currency,
+            "memo": "client mileage income", "link_pending": False,
         })
     if reimbursement_cents:
         requests.append({
@@ -371,6 +383,7 @@ def post_receipt(
     payment,
     service_cents=0,
     reimbursement_cents=0,
+    mileage_cents=0,
     credit_cents=0,
     advance_cents=0,
     actor,
@@ -394,7 +407,7 @@ def post_receipt(
     """
     _require_received(payment)
     currency = payment.currency
-    total = service_cents + reimbursement_cents + credit_cents + advance_cents
+    total = service_cents + reimbursement_cents + mileage_cents + credit_cents + advance_cents
     if total <= 0:
         raise MappingBlocked(
             "A receipt cannot be posted without explicitly reviewed component "
@@ -417,6 +430,7 @@ def post_receipt(
         payment,
         service_cents=service_cents,
         reimbursement_cents=reimbursement_cents,
+        mileage_cents=mileage_cents,
         credit_cents=credit_cents,
         advance_cents=advance_cents,
     )
@@ -1047,12 +1061,8 @@ def post_personal_only(*, event_key, event_date, actor, reason, revision=1):
 
 
 def post_mileage_receipt(*args, **kwargs):
-    """Mileage mapping is blocked (OPEN M4-MILE-001). No fallback to service
-    income is allowed merely to complete a posting or a test."""
-    raise MappingBlocked(
-        "Mileage income mapping is blocked pending explicit review "
-        "(OPEN M4-MILE-001); it must not be mapped to service income."
-    )
+    """Keep the standalone entry point closed to avoid double recognition."""
+    raise MappingBlocked("Post mileage as a reviewed receipt component, never as another receipt.")
 
 
 # --- Preview / confirmation for existing unposted M3 history ----------------

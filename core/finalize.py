@@ -289,14 +289,12 @@ def finalize_invoice(invoice: Invoice, due_date: datetime.date,
         except CorrectionServiceError as exc:
             raise FinalizeServiceError(str(exc)) from exc
 
-    # Must have at least one priced line item. Trip allocations alone carry no
-    # billable amount while mileage pricing is still an open owner decision
-    # (OPEN-MILE-001), so a draft needs work or purchases to finalize.
+    # Support-only reservations cannot establish a billable total.
     has_work = invoice.allocations.exists()
     has_purchases = invoice.purchase_allocations.exists()
-    if not (has_work or has_purchases):
+    if not (has_work or has_purchases or invoice.mileage_summary["mileage_cents"]):
         raise FinalizeServiceError(
-            "Cannot finalize: no line items with a price. Add work or purchases; mileage pricing is still pending."
+            "Cannot finalize: no line items with a price. Add work, purchases or billable mileage."
         )
 
     # Check for unresolved stale rates (F1: finalization refuses unresolved changes)

@@ -517,7 +517,8 @@ def _build_replacement(original: Invoice, due_date: datetime.date) -> Invoice:
             alloc.is_active = False
             alloc.save(update_fields=["is_active"])
             model.objects.create(invoice=replacement, **{
-                source: getattr(alloc, source), value: getattr(alloc, value)})
+                source: getattr(alloc, source), value: getattr(alloc, value),
+                **({"pricing": alloc.pricing} if model is MileageTripAllocation else {})})
     original.superseded_by = replacement
     original.save(update_fields=["superseded_by", "updated_at"])
 

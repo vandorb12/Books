@@ -11,12 +11,12 @@ Provides:
 - allocate_trips_to_draft: atomically reserve trips for a draft
 - release_trips: release trips from a draft (abandon path)
 
-Boundary: NO rate, NO amount, NO tax. Rate-dependent billing is
-OPEN-MILE-001 (owner must supply charging policy and rate source).
+Only explicitly selected trips carry a frozen price. No tax inference.
 A missing rate is an explicit blocked subfeature, not zero dollars.
 """
 
-from decimal import Decimal, InvalidOperation
+from datetime import date
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -83,6 +83,7 @@ def get_unbilled_trips(client) -> list[MileageTrip]:
     return list(
         MileageTrip.objects.filter(client=client, allocations=None)
         .select_related("client", "engagement")
+        .prefetch_related("allocations", "engagement__mileage_rates")
         .order_by("-trip_date", "-created_at")
     )
 
@@ -96,7 +97,55 @@ def get_draft_trips(invoice) -> list[MileageTripAllocation]:
     )
 
 
-def allocate_trips_to_draft(invoice, trips) -> list[MileageTripAllocation]:
+# https://www.irs.gov/tax-professionals/standard-mileage-rates
+# Closed intervals only. Never extrapolate into an unpublished period.
+IRS_BUSINESS = (
+    (date(2025, 1, 1), date(2025, 12, 31), "0.700"),
+    (date(2026, 1, 1), date(2026, 6, 30), "0.725"),
+    (date(2026, 7, 1), date(2026, 12, 31), "0.760"),
+)
+
+
+def quote(trip):
+    if not trip.engagement_id or trip.engagement.client_id != trip.client_id:
+        return {}
+    policy = next((p for p in trip.engagement.mileage_rates.all()
+                   if p.effective <= trip.trip_date), None)
+    if not policy or policy.schedule == "off":
+        return {}
+    if policy.schedule == "irs":
+        matches = [(start, end, rate) for start, end, rate in IRS_BUSINESS
+                   if start <= trip.trip_date <= end]
+        if len(matches) != 1:
+            return {}
+        start, end, rate = matches[0]
+        source = f"IRS business {start} to {end}"
+    elif policy.schedule == "custom" and policy.dollars_per_mile and policy.dollars_per_mile > 0:
+        rate = str(policy.dollars_per_mile)
+        source = f"Custom from {policy.effective}"
+    else:
+        return {}
+    return {"rate": rate, "source": source, "policy_id": policy.pk,
+            "date": trip.trip_date.isoformat()}
+
+
+def summarize_mileage(trips):
+    """Group by rate for display. Round once across every billed trip."""
+    groups = {}
+    exact = Decimal(0)
+    for trip in trips:
+        if not trip.get("rate"):
+            continue
+        miles = Decimal(trip["miles"])
+        rate = trip["rate"]
+        groups[rate] = groups.get(rate, Decimal(0)) + miles
+        exact += miles * Decimal(rate)
+    return {"mileage_groups": [{"rate": rate, "miles": str(miles)}
+                                for rate, miles in sorted(groups.items())],
+            "mileage_cents": int((exact * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))}
+
+
+def allocate_trips_to_draft(invoice, trips, *, bill=None) -> list[MileageTripAllocation]:
     """Atomically reserve trips for a draft invoice.
 
     - Invoice must be in draft status.
@@ -129,7 +178,14 @@ def allocate_trips_to_draft(invoice, trips) -> list[MileageTripAllocation]:
     try:
         with transaction.atomic():
             for t in trips:
+                pricing = {}
+                if bill is not None:
+                    t = MileageTrip.objects.select_for_update().get(pk=t.pk, client=invoice.client)
+                    pricing = quote(t)
+                    if not pricing or bill.get(t.pk) != pricing["rate"]:
+                        raise MileageServiceError("Mileage rate unavailable or changed. Review the trips again.")
                 alloc = MileageTripAllocation.objects.create(
+                    pricing=pricing,
                     invoice=invoice,
                     trip=t,
                     entered_miles_snapshot=t.entered_miles,

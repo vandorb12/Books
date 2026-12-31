@@ -96,7 +96,7 @@ Set an optional weekend hourly rate on the engagement for Saturday and Sunday. L
 
 2. Continue to expenses. For a client purchase use More → Purchases, capture the purchase and upload its receipt. For an expense already reviewed in Expenses, use Add to client billing there. Check the selected items against the draft to avoid charging twice. Removing an item takes effect immediately.
 
-3. In More → Mileage, record the trip, date, business purpose and distance. Save trip and check the draft’s mileage support. Pricing remains open. Selected trips support a separate report and add no automatic charge. Check terms and save payment choices before leaving the draft.
+3. In More → Mileage, record the trip, date, business purpose and distance. Save trip and check the draft’s mileage support. Set a dated mileage rate under More → Engagements. Select Bill for trips to charge. Review the combined mileage total. When payment arrives, confirm the receiving account and date. Use Review ledger split, check or adjust the suggested amounts, then confirm and apply the same amounts to the invoice as direct payment. Check terms and save payment choices before leaving the draft.
 
 ## Issue · Create the PDF and record submission
 

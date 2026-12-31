@@ -21,6 +21,7 @@
 <h3>Amounts (frozen)</h3>
 <table class="table">
   <tr><td>Service</td><td class="right">${{ service_cents|div100 }}</td></tr>
+  {% if invoice.document_snapshot.mileage_groups %}<tr><td><a href="{% url 'invoice_draft_mileage_support' invoice.pk %}">Mileage</a> · {% for g in invoice.document_snapshot.mileage_groups %}{{ g.miles }} mi × ${{ g.rate }}/mi{% if not forloop.last %} + {% endif %}{% endfor %}</td><td class="right">${{ invoice.document_snapshot.mileage_cents|div100 }}</td></tr>{% endif %}
   <tr><td>Reimbursements</td><td class="right">${{ reimbursements_cents|div100 }}</td></tr>
   <tr><td><strong>Total</strong></td><td class="right"><strong>${{ total_cents|div100 }}</strong></td></tr>
 </table>

@@ -354,6 +354,23 @@ def receipt_review_queue(request):
 
 
 def _render_review(request, payment, status, form, gate, offer, entry_id):
+    from .payments import eligible_invoices, suggest_invoice_split, PaymentServiceError
+    from decimal import Decimal
+    suggestions = []
+    if offer and not status["reviewed"]:
+        for invoice in eligible_invoices(payment):
+            if not (invoice.document_snapshot or {}).get("mileage_cents"):
+                continue
+            try:
+                split = suggest_invoice_split(invoice, payment.amount_cents)
+            except PaymentServiceError:
+                continue
+            if split:
+                values = {key.removesuffix("_cents"): f"{Decimal(value)/100:.2f}"
+                          for key, value in split.items()}
+                suggestions.append((invoice, values))
+                if request.method == "GET" and request.GET.get("suggest") == str(invoice.pk):
+                    form.initial.update(values, advance="0", credit="0")
     component_rows = None
     if status["reviewed"]:
         component_rows = [
@@ -372,6 +389,7 @@ def _render_review(request, payment, status, form, gate, offer, entry_id):
             "entry_id": entry_id,
             "field_pairs": form.field_pairs(),
             "component_rows": component_rows,
+            "mileage_suggestions": suggestions,
         },
     )
 

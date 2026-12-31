@@ -728,12 +728,16 @@ class Invoice(Timestamped):
         return result["total"] or 0
 
     @property
-    def total_cents(self):
-        """Canonical invoice total: service + reimbursements (F5 fix).
+    def mileage_summary(self):
+        from .mileage import summarize_mileage
+        return summarize_mileage([{"miles": str(a.entered_miles_snapshot), **a.pricing}
+                                  for a in self.mileage_allocations.all()])
 
-        Pending mileage is NOT included (OPEN-MILE-001).
+    @property
+    def total_cents(self):
+        """Service, purchases and explicitly priced mileage only.
         """
-        return self.service_cents + self.reimbursements_cents
+        return self.service_cents + self.reimbursements_cents + self.mileage_summary["mileage_cents"]
 
 
 class InvoiceRevision(Timestamped):
@@ -1132,6 +1136,14 @@ class MileageTrip(Timestamped):
             )
 
     @property
+    def billing_quote(self):
+        from .mileage import quote
+        for allocation in self.allocations.all():
+            if allocation.is_active:
+                return allocation.pricing
+        return quote(self)
+
+    @property
     def odometer_difference(self):
         """Computed from odometer fields (for review, not substitution)."""
         if self.odometer_start is not None and self.odometer_end is not None:
@@ -1150,7 +1162,22 @@ class MileageTrip(Timestamped):
         return "draft"
 
 
+class MileageRate(models.Model):
+    engagement = models.ForeignKey(Engagement, on_delete=models.PROTECT, related_name="mileage_rates")
+    effective = models.DateField()
+    schedule = models.CharField(max_length=12, choices=[
+        ("irs", "IRS business"), ("custom", "Custom"), ("off", "Log only")])
+    dollars_per_mile = models.DecimalField(max_digits=8, decimal_places=4, null=True, blank=True)
+
+    class Meta:
+        ordering = ["-effective"]
+        constraints = [models.UniqueConstraint(fields=["engagement", "effective"],
+                                               name="unique_mileage_rate_start")]
+
+
 class MileageTripAllocation(models.Model):
+    pricing = models.JSONField(default=dict, blank=True)
+
     """Links a mileage trip to an invoice (draft or final).
 
     A trip can be allocated to exactly one invoice at a time.
@@ -1682,6 +1709,7 @@ class PaymentApplication(models.Model):
     # Exact reviewed component cents, only when the owner explicitly supplied
     # them. They must sum to amount_cents; nothing is ever inferred.
     service_cents = models.PositiveBigIntegerField(null=True, blank=True)
+    mileage_cents = models.PositiveBigIntegerField(null=True, blank=True)
     reimbursement_cents = models.PositiveBigIntegerField(null=True, blank=True)
     component_note = models.TextField(blank=True)
     # M3-003: which kind of funding source this application draws from, so a
@@ -1841,6 +1869,7 @@ class ReceiptComponentReview(models.Model):
     # unreviewed receipt has no row at all. Service and intentional advance stay
     # separate columns so the durable record never merges them.
     service_cents = models.PositiveBigIntegerField(default=0)
+    mileage_cents = models.PositiveBigIntegerField(default=0)
     reimbursement_cents = models.PositiveBigIntegerField(default=0)
     credit_cents = models.PositiveBigIntegerField(default=0)
     advance_cents = models.PositiveBigIntegerField(default=0)
@@ -1885,6 +1914,7 @@ class ReceiptComponentReview(models.Model):
                 check=models.Q(
                     service_cents=(
                         models.F("receipt_amount_cents")
+                        - models.F("mileage_cents")
                         - models.F("reimbursement_cents")
                         - models.F("credit_cents")
                         - models.F("advance_cents")
@@ -1912,6 +1942,7 @@ class ReceiptComponentReview(models.Model):
                 or prior.received_on != self.received_on
                 or prior.destination_account_id != self.destination_account_id
                 or prior.service_cents != self.service_cents
+                or prior.mileage_cents != self.mileage_cents
                 or prior.reimbursement_cents != self.reimbursement_cents
                 or prior.credit_cents != self.credit_cents
                 or prior.advance_cents != self.advance_cents
@@ -2222,6 +2253,7 @@ LEDGER_ROLE_EQUITY_OPENING = "equity_opening"
 LEDGER_ROLE_EQUITY_CONTRIBUTION = "equity_contribution"
 LEDGER_ROLE_EQUITY_DRAW = "equity_draw"
 LEDGER_ROLE_INCOME_SERVICE = "income_service"
+LEDGER_ROLE_INCOME_MILEAGE = "income_mileage"
 LEDGER_ROLE_INCOME_REIMBURSEMENT = "income_reimbursement"
 LEDGER_ROLE_INCOME_INTEREST = "income_interest"
 LEDGER_ROLE_EXPENSE = "expense"
@@ -2234,6 +2266,7 @@ LEDGER_ROLE_CHOICES = [
     (LEDGER_ROLE_EQUITY_CONTRIBUTION, "Owner contribution"),
     (LEDGER_ROLE_EQUITY_DRAW, "Owner draw"),
     (LEDGER_ROLE_INCOME_SERVICE, "Service revenue"),
+    (LEDGER_ROLE_INCOME_MILEAGE, "Client Mileage Income"),
     (LEDGER_ROLE_INCOME_REIMBURSEMENT, "Client reimbursement income"),
     (LEDGER_ROLE_INCOME_INTEREST, "Interest income"),
     (LEDGER_ROLE_EXPENSE, "Operating expense"),

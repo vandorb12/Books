@@ -168,14 +168,14 @@ class ReleaseManifestTests(unittest.TestCase):
         self.assertEqual(MANIFEST["migration_head"], actual[-1])
         self.assertEqual(MANIFEST["migration_app"], "core")
 
-    def test_first_candidate_is_fresh_only_and_makes_no_platform_claim(self):
-        self.assertEqual(MANIFEST["source_tag"], "v0.1")
+    def test_mileage_release_only_accepts_v01_and_makes_no_platform_claim(self):
+        self.assertEqual(MANIFEST["source_tag"], "v0.1.1")
         self.assertIsNone(MANIFEST["source_commit"])
-        self.assertEqual(MANIFEST["release"], "0.1")
+        self.assertEqual(MANIFEST["release"], "0.1.1")
         self.assertEqual(MANIFEST["app_version"], MANIFEST["release"])
         self.assertEqual(MANIFEST["platform_claim"], "none")
-        self.assertEqual(MANIFEST["supported_sources"], [])
-        self.assertIn("Fresh installs only", MANIFEST["supported_sources_status"])
+        self.assertEqual(MANIFEST["supported_sources"], ["0070_book_setup"])
+        self.assertIn("verified recovery copy", MANIFEST["supported_sources_status"])
 
     def test_manifest_with_a_head_that_is_not_in_its_set_is_unusable(self):
         broken = dict(MANIFEST, migration_head="0070_invented")
@@ -569,15 +569,15 @@ class MigrationCompatibilityTests(InstallationFixture):
         self.assertIn("foreign 0012_foreign_name", " ".join(facts["reasons"]))
 
     def test_an_unsupported_jump_is_named_and_blocks_service(self):
-        ahead = dict(MANIFEST, migrations=MANIFEST["migrations"] + ["0070_next_release"],
-                     migration_head="0070_next_release")
+        ahead = dict(MANIFEST, migrations=MANIFEST["migrations"] + ["0098_next_release"],
+                     migration_head="0098_next_release")
         facts = self.facts(self.copy_book(self.book_a), manifest=ahead)
         self.assertFalse(facts["may_start"])
         self.assertIn("Unsupported jump", " ".join(facts["reasons"] + facts["upgrade"]))
 
     def test_a_supported_source_names_the_upgrade_job_instead(self):
-        ahead = dict(MANIFEST, migrations=MANIFEST["migrations"] + ["0070_next_release"],
-                     migration_head="0070_next_release",
+        ahead = dict(MANIFEST, migrations=MANIFEST["migrations"] + ["0098_next_release"],
+                     migration_head="0098_next_release",
                      supported_sources=[MANIFEST["migration_head"]])
         facts = self.facts(self.copy_book(self.book_a), manifest=ahead)
         self.assertFalse(facts["may_start"])

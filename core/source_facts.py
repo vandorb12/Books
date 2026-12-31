@@ -67,6 +67,11 @@ def _components_of(row):
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             return None
         out[key] = value
+    if "mileage_cents" in stored:
+        value = stored["mileage_cents"]
+        if type(value) is not int or value < 0:
+            return None
+        out["mileage_cents"] = value
     return out
 
 
@@ -93,6 +98,8 @@ def current_source_result(payment) -> dict:
     components = None
     if review is not None:
         components = {key: int(getattr(review, key) or 0) for key in COMPONENT_KEYS}
+        if review.mileage_cents:
+            components["mileage_cents"] = review.mileage_cents
     return {
         "amount_cents": int(payment.amount_cents),
         "components": components,

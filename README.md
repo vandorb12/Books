@@ -1,13 +1,15 @@
 # Books
 
-**v0.1 · Self-hosted bookkeeping for a sole proprietor**
+**v0.1.1 · Self-hosted bookkeeping for a sole proprietor**
+
+[Upgrade a v0.1 Ubuntu LXC](UPGRADE-0.1.1.md) · [Mileage invoicing and payments](MILEAGE.md)
 
 Books helps you answer three questions when you open your books. What work
 can I bill? Who still owes me money? Which transactions need my attention?
 
 It runs in a browser on a private network, with Django and SQLite on the
-server. This first public preview ships as source. Use invented data
-while you evaluate it. There is no supported upgrade from an earlier build.
+server. This public preview ships as source. Use invented data
+while you evaluate it. The upgrade guide covers the original browser-installed Ubuntu 26.04 container.
 
 ## Try a week of billing
 

@@ -848,13 +848,15 @@ class OfflinePackagingTests(unittest.TestCase):
                               "(shallow or absent history): " + commit)
             self.assertTrue(resolved.stdout.strip().startswith(commit))
 
-    def test_the_packaged_release_manifest_still_declares_no_supported_pair(self):
-        """Historical simulations never authorize upgrades to the fresh-only candidate."""
+    def test_the_packaged_release_manifest_accepts_only_v01(self):
+        """Only the current v0.1 source is eligible. The historical simulation remains excluded."""
         packaged = installation.load_manifest(NATIVE / "release.json")
-        self.assertEqual(packaged["supported_sources"], [])
-        self.assertIn("Fresh installs only", packaged["supported_sources_status"])
+        self.assertEqual(packaged["supported_sources"], ["0070_book_setup"])
+        self.assertIn("verified recovery copy", packaged["supported_sources_status"])
         self.assertIsNone(packaged["source_commit"])
         self.assertEqual(packaged["migration_head"], MANIFEST["migration_head"])
+
+    def test_historical_native_manifest_if_available(self):
         manifest = ROOT / "dist" / "native" / "manifest.json"
         if manifest.is_file():
             published = json.loads(manifest.read_text(encoding="utf-8"))

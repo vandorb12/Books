@@ -41,6 +41,7 @@
             <dd>
               Service ${{ row.amounts.service_cents|cents }} ·
               Reimbursements ${{ row.amounts.reimbursements_cents|cents }} ·
+              {% if row.amounts.mileage_cents %}Mileage ${{ row.amounts.mileage_cents|cents }} · {% endif %}
               <strong>Total ${{ row.amounts.total_cents|cents }}</strong>
               {% if not row.amounts.issued %}<span class="muted">(draft/current estimates, not yet issued)</span>{% endif %}
             </dd>

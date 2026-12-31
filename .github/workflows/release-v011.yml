@@ -1,0 +1,21 @@
+name: Publish Books v0.1.1
+on:
+  push:
+    branches: [main]
+    paths: ['RELEASE-0.1.1.md']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'vandorb12/Books'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the v0.1.1 source release once
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view v0.1.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
+          gh api "repos/$GITHUB_REPOSITORY/contents/deploy/native/release.json?ref=$GITHUB_SHA" --jq '.content' | base64 -d | jq -e '.release == "0.1.1" and .source_tag == "v0.1.1"'
+          gh api "repos/$GITHUB_REPOSITORY/contents/RELEASE-0.1.1.md?ref=$GITHUB_SHA" --jq '.content' | base64 -d > notes.md
+          gh release create v0.1.1 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Books v0.1.1 — Mileage billing and payments" --notes-file notes.md

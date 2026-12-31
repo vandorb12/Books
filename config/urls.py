@@ -219,6 +219,7 @@ urlpatterns = [
     path("expenses/<int:pk>/refund/", expense_refund_views.expense_refund, name="expense_refund"),
     path("expenses/<int:pk>/correct/", expense_correction_views.expense_correction, name="expense_correction"),
     # M2-004: Personal Vehicle Mileage (independent part)
+    path("engagements/<int:pk>/mileage/", views.mileage_rates, name="mileage_rates"),
     path("mileage/", views.mileage_trip_list, name="mileage_trip_list"),
     path("mileage/new/", views.mileage_trip_create, name="mileage_trip_create"),
     path("mileage/<int:pk>/", views.mileage_trip_detail, name="mileage_trip_detail"),

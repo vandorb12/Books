@@ -1411,7 +1411,7 @@ def invoice_draft_list(request):
                 ),
                 to_attr="prefetched_current_segments",
             ),
-            "purchase_allocations",
+            "purchase_allocations", "mileage_allocations",
             Prefetch("pdf_versions", queryset=InvoicePDF.objects.order_by("-version")[:MAX_INLINE_PDF_VERSIONS + 1], to_attr="prefetched_pdf_versions"),
             Prefetch("retraction_repairs", queryset=RetractionRepairAudit.objects.order_by("-created_at")[:MAX_INLINE_RETRACTION_REPAIRS + 1], to_attr="prefetched_retraction_repairs"),
             Prefetch("revisions", queryset=InvoiceRevision.objects.filter(status="applied").order_by("-created_at")[:1], to_attr="prefetched_applied_revisions"),
@@ -1554,6 +1554,7 @@ def invoice_draft_detail(request, pk, terms_form=None):
         "unbilled_purchases": unbilled_purchases,
         "blocked_purchases": blocked_purchases,
         "purchase_blocked": purchase_blocked,
+        **draft.mileage_summary,
         "total_cents": draft.total_cents,
         "grand_total": grand_total,
         "unbilled_trips": get_unbilled_trips(draft.client),
@@ -1746,7 +1747,18 @@ def invoice_draft_select_expenses(request, pk):
                     allocate_purchases_to_draft(draft, purchases)
                 if trips:
                     allocate_trips_to_draft(draft, trips)
-            messages.success(request, "Expense choices saved. Mileage support does not add a charge.")
+                bill = {}
+                for choice in request.POST.getlist("bill_trip"):
+                    key, _, rate = choice.partition(":")
+                    if not key.isdecimal() or len(key) > 18:
+                        raise MileageServiceError("Invalid trip selection.")
+                    bill[int(key)] = rate
+                if bill:
+                    selected = list(MileageTrip.objects.filter(pk__in=bill, client=draft.client))
+                    if len(selected) != len(bill):
+                        raise MileageServiceError("Review the selected trips for this client.")
+                    allocate_trips_to_draft(draft, selected, bill=bill)
+            messages.success(request, "Expense and mileage choices saved.")
             if request.POST.get("continue"):
                 request.session[f"invoice_step_{pk}"] = "payment"
         except (PurchaseServiceError, MileageServiceError, IntegrityError) as exc:
@@ -1990,6 +2002,30 @@ def invoice_draft_add_purchase(request, pk):
 
 
 @login_required
+def mileage_rates(request, pk):
+    from .forms import MileageRateForm
+    from .mileage import IRS_BUSINESS
+    from django.db import IntegrityError
+
+    engagement = get_object_or_404(Engagement, pk=pk)
+    form = MileageRateForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
+        rate = form.save(commit=False)
+        rate.engagement = engagement
+        try:
+            with transaction.atomic():
+                rate.save()
+        except IntegrityError:
+            form.add_error("effective", "This engagement already has a rate starting that day.")
+        else:
+            messages.success(request, "Mileage terms saved. Existing invoice selections are unchanged.")
+            return redirect("mileage_rates", pk=pk)
+    return render(request, "core/mileage_rates.html", {
+        "engagement": engagement, "form": form, "periods": IRS_BUSINESS,
+    })
+
+
+@login_required
 def mileage_trip_list(request):
     """List all mileage trips grouped by client with billing status.
 
@@ -2001,7 +2037,7 @@ def mileage_trip_list(request):
     trips = (
         MileageTrip.objects
         .select_related("client", "engagement")
-        .prefetch_related("allocations__invoice")
+        .prefetch_related("allocations__invoice", "engagement__mileage_rates")
         .order_by("-trip_date", "-created_at")
     )
     grouped = {}
@@ -2074,7 +2110,7 @@ def invoice_draft_add_trips(request, pk):
         return redirect("invoice_draft_detail", pk=pk)
     try:
         allocate_trips_to_draft(draft, trips)
-        messages.success(request, f"{len(trips)} trip(s) added to draft (Rate pending).")
+        messages.success(request, f"{len(trips)} trip(s) added as support only.")
     except MileageServiceError as e:
         messages.error(request, str(e))
     return redirect("invoice_draft_detail", pk=pk)
@@ -2084,8 +2120,7 @@ def invoice_draft_add_trips(request, pk):
 def invoice_draft_mileage_support(request, pk):
     """F4: Show selected trips as a separate mileage support view.
 
-    Displays: date, route, purpose, exact miles, totals, Rate pending.
-    No charged amount or final mileage PDF.
+    Show saved pricing separately from support-only trips.
     """
     from .models import Invoice, MileageTripAllocation
 
@@ -2096,11 +2131,14 @@ def invoice_draft_mileage_support(request, pk):
         .order_by("trip__trip_date")
     )
     total_miles = sum((a.entered_miles_snapshot for a in allocations), Decimal("0"))
+    for a in allocations:
+        if a.pricing:
+            a.exact_amount = format(a.entered_miles_snapshot * Decimal(a.pricing["rate"]), "f")
     return render(request, "core/invoice_draft_mileage_support.html", {
         "draft": draft,
         "allocations": allocations,
         "total_miles": total_miles,
-        "rate_pending": True,  # OPEN-MILE-001
+        "rate_pending": not any(a.pricing for a in allocations),
     })
 
 
@@ -2278,6 +2316,7 @@ def invoice_finalize_review(request, pk, due_date_input=None):
         "business": Business.objects.first(),
         "terms": terms,
         "service_cents": draft.service_cents,
+        **draft.mileage_summary,
         "reimbursements_cents": draft.reimbursements_cents,
         "total_cents": draft.total_cents,
         "allocations": draft.allocations.select_related("work_week").all(),

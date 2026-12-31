@@ -53,17 +53,19 @@ def build_snapshot(invoice):
                   "date": a.purchase.purchase_date.isoformat(), "cents": a.amount_cents_snapshot,
                   "receipt_ids": list(a.purchase.receipts.values_list("pk", flat=True))}
                  for a in invoice.purchase_allocations.select_related("purchase").order_by("pk")]
-    trips = [{"allocation_id": a.pk, "trip_id": a.trip_id, "miles": str(a.entered_miles_snapshot)}
+    trips = [{"allocation_id": a.pk, "trip_id": a.trip_id, "miles": str(a.entered_miles_snapshot), **a.pricing}
              for a in invoice.mileage_allocations.order_by("pk")]
     service = sum(line["cents"] for line in lines)
     reimbursements = sum(line["cents"] for line in purchases)
+    from .mileage import summarize_mileage
+    mileage = summarize_mileage(trips)
     return {**header, "schema_version": 1, "invoice_id": invoice.pk,
             "number": invoice.number or "(unnumbered draft)",
             "issue_date": invoice.issue_date.isoformat() if invoice.issue_date else "",
             "due_date": invoice.due_date.isoformat() if invoice.due_date else "",
             "service_lines": lines, "purchases": purchases, "trips": trips,
             "service_cents": service, "reimbursements_cents": reimbursements,
-            "total_cents": service + reimbursements}
+            **mileage, "total_cents": service + reimbursements + mileage["mileage_cents"]}
 
 
 def render_context(snapshot):

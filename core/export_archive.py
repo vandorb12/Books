@@ -1694,7 +1694,7 @@ def _invoice_line_items_file(ctx):
             "allocated_hours": None,
             "line_cents": None,
             "entered_miles_snapshot": allocation.entered_miles_snapshot,
-            "rates": [], "created_at": allocation.created_at,
+            "rates": [allocation.pricing] if allocation.pricing else [], "created_at": allocation.created_at,
         })
     rows.sort(key=lambda row: (row["invoice_id"], row["item_type"], row["allocation_id"]))
     return _csv("invoice_line_items.csv", [
@@ -1772,6 +1772,7 @@ def _payment_applications_file(ctx):
             "component_review_status": application.component_review_status,
             "service_cents": application.service_cents,
             "reimbursement_cents": application.reimbursement_cents,
+            "mileage_cents": application.mileage_cents,
             "component_note": application.component_note,
             "funding_kind": application.funding_kind,
             "correction_credit_id": application.correction_credit_id,
@@ -1784,7 +1785,7 @@ def _payment_applications_file(ctx):
         "application_id", "payment_id", "invoice_id", "invoice_number",
         "legacy_invoice_id", "invoice_pdf_version", "amount_cents",
         "effective_date", "status", "actor", "created_at", "reversed_at",
-        "component_review_status", "service_cents", "reimbursement_cents",
+        "component_review_status", "service_cents", "reimbursement_cents", "mileage_cents",
         "component_note", "funding_kind", "correction_credit_id", "request_id",
         "journal_entry_ids"], rows)
 

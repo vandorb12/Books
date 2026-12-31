@@ -2,14 +2,7 @@
 {% load money %}
 {% block content %}
 <h1>Personal Vehicle Mileage</h1>
-{% if rate_pending %}
-<div class="alert alert-info">
-  <strong>Rate pending (OPEN-MILE-001):</strong> A client billing rate has not been approved.
-  Trip miles are captured and tracked, but no billable amount is computed.
-  A missing rate is an explicit blocked subfeature, not zero dollars.
-</div>
-{% endif %}
-
+<p>Set <a href="{% url 'engagement_list' %}">engagement mileage rates</a> before selecting trips for billing. Logging a trip alone never charges a client.</p>
 <p><a href="{% url 'mileage_trip_create' %}" class="btn">+ Capture a trip</a></p>
 
 {% if groups %}
@@ -24,7 +17,7 @@
       <td>{{ t.start_location|truncatechars:30 }} → {{ t.destination|truncatechars:30 }}</td>
       <td>{{ t.entered_miles }} mi</td>
       <td><span class="badge">{{ t.billing_status }}</span></td>
-      <td>{% if rate_pending %}<span class="badge off">Rate pending</span>{% else %}${{ t.rate|cents }}{% endif %}</td>
+      <td>{% with q=t.billing_quote %}{% if q %}${{ q.rate }}/mi{% else %}Rate pending · log only{% endif %}{% endwith %}</td>
     </tr>
     {% endfor %}
   </tbody>

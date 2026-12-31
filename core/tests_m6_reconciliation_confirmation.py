@@ -1672,7 +1672,13 @@ class ReviewReasonMigrationTests(SimpleTestCase):
         correction_price = ("core", "0068_undated_correction_price")
         reviewed = ("core", "0069_reviewed_prices")
         book_setup = ("core", "0070_book_setup")
-        self.assertEqual(loader.graph.leaf_nodes("core"), [book_setup])
+        pricing = ("core", "0071_mileage_pricing")
+        income = ("core", "0072_mileage_income")
+        self.assertEqual(loader.graph.leaf_nodes("core"), [income])
+        self.assertEqual(loader.disk_migrations[income].dependencies, [pricing])
+        self.assertEqual(loader.disk_migrations[pricing].dependencies, [book_setup])
+        for op in loader.disk_migrations[pricing].operations:
+            self.assertIn(getattr(op, "model_name", op.name).lower(), {"mileagerate", "mileagetripallocation"})
         # M13-001 slice A: the guided-setup progress leaf sits on 0069, adds
         # only its two progress models and touches no M6 or M7 review model,
         # table or row.

@@ -458,7 +458,7 @@ END:VCALENDAR
             self.client.post(url, {"action": "opm-accept-onboarding"})
             response = self.client.post(url, {"action": "fetch"}, follow=True)
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Preview â€” not yet saved")
+        self.assertContains(response, "Preview — not yet saved")
         request = open_url.call_args.args[0]
         self.assertEqual(request.full_url, hc.OPM_ICS_URL)
         self.assertEqual(request.full_url, "https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/holidays.ics")
@@ -518,7 +518,7 @@ END:VCALENDAR
             r = self.client.post(url, {"action": "fetch"}, follow=True)
             self.assertEqual(r.status_code, 200)
             self.assertIsNone(hc.current_calendar())
-            self.assertContains(r, "Preview â€” not yet saved")
+            self.assertContains(r, "Preview — not yet saved")
 
             # 3. Accept -> persisted.
             r = self.client.post(url, {"action": "accept"}, follow=True)

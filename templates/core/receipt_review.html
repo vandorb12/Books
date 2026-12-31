@@ -16,6 +16,7 @@
 
 {% if status.reviewed %}
 <div class="card">
+  <a class="btn" href="{% url 'payment_apply' payment.pk %}">Apply to invoices</a>
   <h2 style="margin-top:0;">Accepted ledger review — immutable</h2>
   <table>
     <thead><tr><th>Component</th><th>Amount</th></tr></thead>
@@ -40,7 +41,15 @@
   {% if offer %}
   <div class="card">
     <h2 style="margin-top:0;">What did this receipt consist of?</h2>
-    <p class="muted">Enter all four amounts. Every field starts blank on purpose: a blank field is an unresolved fact, never a guess or a split-by-share allocation. A typed <strong>0</strong> means “explicitly none of this kind”. The four amounts must add up to ${{ payment.amount_cents|cents }} exactly.</p>
+    {% if mileage_suggestions %}
+    <h3>Suggested split if this payment is for one invoice</h3>
+    <p>Based on each remaining invoice balance. Choose a suggestion before typing, then check or change it before posting.</p>
+    {% for invoice, amounts in mileage_suggestions %}
+      <p><a class="btn secondary" href="?suggest={{ invoice.pk }}">Use split for {{ invoice.number }}</a>
+      Service ${{ amounts.service }} · Purchases ${{ amounts.reimbursement }} · Mileage ${{ amounts.mileage }}</p>
+    {% endfor %}
+    {% endif %}
+    <p class="muted">Enter all amounts, including zero where none applies. Together they must equal ${{ payment.amount_cents|cents }}.</p>
     <form method="post">
       {% csrf_token %}
       {% if form.non_field_errors %}<ul class="errorlist">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}

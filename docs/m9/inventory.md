@@ -95,6 +95,7 @@ expense_review | `/expenses/<int:pk>/review/` | screen | expenses | render
 expense_reimbursement | `/expenses/<int:pk>/reimbursement/` | screen | expenses | render
 expense_refund | `/expenses/<int:pk>/refund/` | screen | expenses | render
 expense_correction | `/expenses/<int:pk>/correct/` | screen | expenses | render
+mileage_rates | `/engagements/<int:pk>/mileage/` | screen | drafts | browser
 mileage_trip_list | `/mileage/` | screen | drafts | browser
 mileage_trip_create | `/mileage/new/` | screen | drafts | browser
 mileage_trip_detail | `/mileage/<int:pk>/` | screen | drafts | browser
@@ -238,6 +239,7 @@ templates/core/legacy_edit.html | screen | cutover
 templates/core/legacy_list.html | screen | cutover
 templates/core/mileage_trip_create.html | screen | drafts
 templates/core/mileage_trip_detail.html | screen | drafts
+templates/core/mileage_rates.html | screen | drafts
 templates/core/mileage_trip_list.html | screen | drafts
 templates/core/month_review.html | screen | reports
 templates/core/month_review_index.html | screen | reports

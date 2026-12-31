@@ -23,6 +23,7 @@
 </div>
 
 {% if payment.status == 'received' %}
+<p>For mileage, review the ledger split first. Then apply the confirmed amounts.</p>
 <p><a class="btn" href="{% url 'payment_apply' payment.pk %}">Apply to invoices</a> <a class="btn secondary" href="{% url 'receipt_review' payment.pk %}">Review ledger split</a></p>
 {% elif payment.status == 'pending' %}
 <p class="muted">This payment is pending. Confirm the receipt date and receiving account before it can fund an application.</p>

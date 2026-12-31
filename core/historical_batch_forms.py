@@ -30,7 +30,8 @@ from .receipt_review_forms import COMPONENTS, component_cents, money_text
 # (form field prefix, durable component field, plain label, plain explanation),
 # reused unchanged from the accepted receipt-review form so both guided paths ask
 # the same question in the same words.
-_COMPONENTS = COMPONENTS
+# Historical imports keep their existing four-component contract.
+_COMPONENTS = [row for row in COMPONENTS if row[1] != "mileage_cents"]
 
 CENTS_FIELDS = tuple(cent for _, cent, _, _ in _COMPONENTS)
 

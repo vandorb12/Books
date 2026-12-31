@@ -6,7 +6,7 @@ and omit unresolved events), ``M3_M4_HANDOFF.md`` (funding provenance: service a
 an intentional advance are both service income but stay separate facts), and
 ``M0_TECHNICAL_PLAN.md`` (exact integer cents, never binary floating point).
 
-The form asks for exactly the four owner-explicit components of one receipt and
+The form asks for the owner-reviewed components of one receipt and
 nothing else. Every field starts blank: a blank field is an unresolved fact, never
 a default or a proportional allocation (OPEN M4-PAY-001), and a typed ``0`` is an
 explicit "none of this kind". The receipt's own facts — client, amount, currency,
@@ -35,6 +35,8 @@ COMPONENTS = [
     ("reimbursement", "reimbursement_cents", "Purchase reimbursement",
      "money that repays a purchase you made for this client. It is its own income "
      "line, separate from service income."),
+    ("mileage", "mileage_cents", "Client Mileage Income",
+     "the agreed mileage charge paid by this client."),
     ("credit", "credit_cents", "Client credit",
      "an accidental overpayment you are holding for this client. It is money owed "
      "back, not income."),
@@ -85,7 +87,7 @@ def money_text(cents) -> str:
 
 
 class ReceiptComponentForm(forms.Form):
-    """The four explicit component amounts of one recorded receipt.
+    """The explicit component amounts of one recorded receipt.
 
     ``payment`` is only used to state the total the components must add to; the
     receipt's own facts are never supplied through this form. Component values are
@@ -99,6 +101,7 @@ class ReceiptComponentForm(forms.Form):
         for name, cents_field, label, explanation in COMPONENTS:
             self.fields[name] = forms.CharField(
                 required=False,
+                initial="0" if name == "mileage" else None,
                 max_length=16,
                 label=f"{label} ({payment.currency})",
                 help_text=(
@@ -128,7 +131,7 @@ class ReceiptComponentForm(forms.Form):
         cents = {}
         typed = {}
         for name, cents_field, label, _ in COMPONENTS:
-            raw = data.get(name)
+            raw = "0" if name == "mileage" and name not in self.data else data.get(name)
             raw_text = "" if raw is None else str(raw).strip()
             try:
                 value = component_cents(raw, label=label)
@@ -140,7 +143,7 @@ class ReceiptComponentForm(forms.Form):
                 typed[cents_field] = raw_text
             data[name] = value
         self.components = {field: value for field, value in cents.items() if value is not None}
-        # The full four-field shape (blank or refused fields as ``None``) is the
+        # The full shape (blank or refused fields as ``None``) is the
         # exact shape the review service reports as an unresolved fact.
         self.all_components = {field: cents.get(field) for field in CENTS_FIELDS}
         self.typed_text = typed
@@ -150,7 +153,7 @@ class ReceiptComponentForm(forms.Form):
             if total != self.payment.amount_cents:
                 self.add_error(
                     None,
-                    f"Your four amounts add to {money_text(total)}, but this receipt "
+                    f"Your amounts add to {money_text(total)}, but this receipt "
                     f"is {money_text(self.payment.amount_cents)}. The components must "
                     f"add up to the receipt exactly. Nothing was recorded.",
                 )

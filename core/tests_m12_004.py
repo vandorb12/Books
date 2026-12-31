@@ -229,8 +229,8 @@ class MigrationJobTests(unittest.TestCase):
 
     def test_a_candidate_manifest_this_tree_cannot_account_for_is_refused(self):
         copied = self.fresh("candidate-mismatch")
-        unplanned = dict(self.candidate_manifest, migrations=MIGRATIONS + ["0070_invented_release"],
-                         migration_head="0070_invented_release", supported_sources=[PRIOR_HEAD])
+        unplanned = dict(self.candidate_manifest, migrations=MIGRATIONS + ["0098_invented_release"],
+                         migration_head="0098_invented_release", supported_sources=[PRIOR_HEAD])
         copied["candidate"].write_text(json.dumps(unplanned, sort_keys=True), encoding="utf-8")
         self.freeze(copied)
         with self.assertRaises(migration_job.MigrationError) as caught:
@@ -238,10 +238,10 @@ class MigrationJobTests(unittest.TestCase):
         self.assertIn("does not match the migrations in this release tree", str(caught.exception))
         self.assertEqual(self.applied(copied), sorted(PRIOR_MIGRATIONS))
 
-    def test_the_packaged_release_manifest_still_declares_no_supported_pair(self):
+    def test_the_packaged_release_manifest_accepts_only_v01(self):
         packaged = installation.load_manifest(NATIVE / "release.json")
-        self.assertEqual(packaged["supported_sources"], [])
-        self.assertIn("Fresh installs only", packaged["supported_sources_status"])
+        self.assertEqual(packaged["supported_sources"], ["0070_book_setup"])
+        self.assertIn("verified recovery copy", packaged["supported_sources_status"])
         self.assertEqual(packaged["migration_head"], MANIFEST["migration_head"])
         # The pair used by these tests is a test-only candidate release, not a claim.
         self.assertEqual(self.candidate_manifest["supported_sources"], [PRIOR_HEAD])

@@ -1033,6 +1033,7 @@ class M1BoundaryTest(TestCase):
             "purchaseallocation",
             "receiptdocument",
             "purchasecorrection",
+            "mileagerate",
             "mileagetrip",
             "mileagetripallocation",
             "invoicenumbersequence",

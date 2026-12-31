@@ -113,13 +113,14 @@ def _amounts(invoice) -> dict:
         reimbursements = sum(
             alloc.amount_cents_snapshot for alloc in invoice.purchase_allocations.all()
         )
-        total = service + reimbursements
+        total = service + reimbursements + invoice.mileage_summary["mileage_cents"]
         label = "Draft / current estimates"
     return {
         "issued": issued,
         "label": label,
         "service_cents": service,
         "reimbursements_cents": reimbursements,
+        "mileage_cents": total - service - reimbursements,
         "total_cents": total,
     }
 
